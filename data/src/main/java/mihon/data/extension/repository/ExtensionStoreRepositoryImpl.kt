@@ -74,6 +74,7 @@ class ExtensionStoreRepositoryImpl(
     override suspend fun refreshAll() {
         try {
             val refreshed = stores.first().mapNotNull { store ->
+                if ("<owner>" in store.indexUrl) return@mapNotNull null
                 service.fetch(store.indexUrl)
                     .onFailure {
                         logcat(LogPriority.ERROR, it) {
@@ -116,7 +117,7 @@ class ExtensionStoreRepositoryImpl(
     override suspend fun fetchExtensions(): List<Extension.Available> {
         return try {
             supervisorScope {
-                database.extension_storeQueries.getAll(::extensionStoreMapper).awaitAsList().map { store ->
+                getAll().filterNot { "<owner>" in it.indexUrl }.map { store ->
                     async {
                         service.getExtensions(store).onFailure {
                             this@ExtensionStoreRepositoryImpl.logcat(LogPriority.ERROR, it) {

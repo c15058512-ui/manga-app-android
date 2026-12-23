@@ -35,31 +35,30 @@ android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
-        applicationId = "app.mihon"
+        applicationId = "app.mangareader"
+
+        val extensionIndex = "https://raw.githubusercontent.com/<owner>/manga-repo/repo/index.json"
+        buildConfigField("String", "EXTENSION_INDEX", "\"$extensionIndex\"")
+        buildConfigField("String", "REVENUECAT_KEY", "\"test_REPLACE_ME\"")
+        // Google's sample application and test units. Never use live inventory in development.
+        manifestPlaceholders["adMobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+        buildConfigField("String", "BANNER_UNIT", "\"ca-app-pub-3940256099942544/6300978111\"")
+        buildConfigField("String", "INTERSTITIAL_UNIT", "\"ca-app-pub-3940256099942544/1033173712\"")
 
         versionCode = 39
         versionName = "0.21.3"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
-        buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
+        buildConfigField("boolean", "UPDATER_ENABLED", "false")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    if (System.getenv("MIHON_GITHUB_RELEASE").toBoolean()) {
-        signingConfigs {
-            named("debug") {
-                storeFile = file(System.getenv("storeFile"))
-                storePassword = System.getenv("storePassword")
-                keyAlias = System.getenv("keyAlias")
-                keyPassword = System.getenv("keyPassword")
-            }
-        }
-    } else if (keystorePropertiesFile.exists()) {
+    if (keystorePropertiesFile.exists()) {
         val keystoreProperties = FileInputStream(keystorePropertiesFile).use { Properties().apply { load(it) } }
 
         signingConfigs {
-            named("debug") {
+            create("readerRelease") {
                 storeFile = file(keystoreProperties.getProperty("storeFile"))
                 storePassword = keystoreProperties.getProperty("storePassword")
                 keyAlias = keystoreProperties.getProperty("keyAlias")
@@ -69,7 +68,7 @@ android {
     }
 
     buildTypes {
-        val debug = getByName("debug") {
+        getByName("debug") {
             applicationIdSuffix = ".dev"
             isPseudoLocalesEnabled = true
         }
@@ -77,7 +76,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
 
-            signingConfig = debug.signingConfig
+            signingConfig = signingConfigs.findByName("readerRelease")
 
             isProfileable = true
 
@@ -202,6 +201,9 @@ baselineProfile {
 }
 
 dependencies {
+    implementation("com.google.android.gms:play-services-ads:24.9.0")
+    implementation("com.revenuecat.purchases:purchases:11.10.1")
+
     baselineProfile(projects.baselineProfile)
 
     implementation(projects.i18n)

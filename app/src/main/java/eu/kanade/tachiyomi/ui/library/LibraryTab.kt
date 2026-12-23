@@ -34,16 +34,20 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.launch
+import mihon.app.di.appGraph
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.MigrationConfigRoute
+import mihon.domain.extension.model.ContentWarning
+import mihon.feature.ads.ReaderBanner
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryManga
+import tachiyomi.domain.manga.model.ContentRating
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -116,6 +120,20 @@ fun LibraryTab() {
             )
         },
         bottomBar = {
+            val extensions by context.appGraph.extensionManager.loadedExtensionsFlow
+                .collectAsStateWithLifecycle(initialValue = emptyList())
+            val safeLibrary = remember(state.libraryData, extensions) {
+                val safeSources = extensions.asSequence()
+                    .filter { it.contentWarning == ContentWarning.SAFE }
+                    .flatMap { it.sources }
+                    .map { it.id }
+                    .toSet()
+                state.libraryData.favorites.all {
+                    val manga = it.libraryManga.manga
+                    manga.source in safeSources && (manga.contentRating ?: ContentRating.Teen) <= ContentRating.Teen
+                }
+            }
+            if (!state.isLoading && !state.selectionMode && safeLibrary) ReaderBanner()
             LibraryBottomActionMenu(
                 visible = state.selectionMode,
                 onChangeCategoryClicked = viewModel::openChangeCategoryDialog,

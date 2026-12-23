@@ -1,9 +1,12 @@
 package eu.kanade.tachiyomi.ui.browse
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.ResultEffect
@@ -17,6 +20,7 @@ import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.feature.ads.ReaderBanner
 import tachiyomi.i18n.MR
 
 @Composable
@@ -36,13 +40,18 @@ fun BrowseTab() {
 
     val state = rememberPagerState { tabs.size }
 
-    TabbedScreen(
-        titleRes = MR.strings.browse,
-        tabs = tabs,
-        state = state,
-        searchQuery = extensionsSearchQuery,
-        onChangeSearchQuery = extensionsViewModel::search,
-    )
+    Column {
+        Box(Modifier.weight(1f)) {
+            TabbedScreen(
+                titleRes = MR.strings.browse,
+                tabs = tabs,
+                state = state,
+                searchQuery = extensionsSearchQuery,
+                onChangeSearchQuery = extensionsViewModel::search,
+            )
+        }
+        if (state.currentPage != 2) ReaderBanner()
+    }
 
     LaunchedEffect(Unit) {
         (context as? MainActivity)?.ready = true

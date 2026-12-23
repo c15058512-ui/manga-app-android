@@ -1,0 +1,13 @@
+<resources>
+    <string name="go_premium">Passer à Premium</string>
+    <string name="member">Membre</string>
+    <string name="premium_benefits">Lisez sans publicité</string>
+    <string name="premium_detail">Aucune bannière dans la bibliothèque ou pendant la navigation. Aucune publicité entre les chapitres.</string>
+    <string name="premium_cloud">Synchronisation en ligne • Bientôt disponible</string>
+    <string name="premium_cloud_detail">La synchronisation de votre bibliothèque et de votre progression est en développement. Vos données restent sur cet appareil pour le moment.</string>
+    <string name="restore_purchases">Restaurer les achats</string>
+    <string name="billing_unavailable">Les abonnements sont indisponibles dans cette version ou cette boutique.</string>
+    <string name="membership_not_found">Aucun abonnement actif trouvé.</string>
+    <string name="billing_error">Impossible de contacter la boutique. Veuillez réessayer.</string>
+    <string name="premium_plan">%1$s · %2$s</string>
+</resources>

@@ -1,86 +1,51 @@
-<div align="center">
+# Manga Reader for Android
 
-<a href="https://mihon.app">
-    <img src="./.github/assets/logo.png" alt="Mihon logo" title="Mihon logo" width="80"/>
-</a>
+Local preview fork of [Mihon](https://github.com/mihonapp/mihon) at `e432937`, based on version 0.21.3. The application ID is `app.mangareader` (`app.mangareader.dev` for debug). The internal Kotlin namespaces, extension ABI, reader, downloads, library, backup, tracking and in-app WebView are inherited. There is no bundled catalogue of books.
 
-# Mihon [App](#)
+## Build on Windows
 
-### Full-featured reader
-Discover and read manga, webtoons, comics, and more – easier than ever on your Android device.
+Use JDK 21, Git, Android SDK command-line tools, and the checked-in wrapper. Keep the `.git` checkout: version metadata uses Git. Reserve at least 10 GB free for a cold build. The wrapper downloads Gradle and needs access to Google Maven, Maven Central, the Gradle plugin portal and JitPack.
 
-[![Discord server](https://img.shields.io/discord/1195734228319617024.svg?label=&labelColor=6A7EC2&color=7389D8&logo=discord&logoColor=FFFFFF)](https://discord.gg/mihon)
-[![GitHub downloads](https://img.shields.io/github/downloads/mihonapp/mihon/total?label=downloads&labelColor=27303D&color=0D1117&logo=github&logoColor=FFFFFF&style=flat)](https://mihon.app/download)
+```powershell
+# Run from app-android. Adjust locations for another workstation.
+$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-21.0.11.10-hotspot'
+$env:ANDROID_HOME = 'C:\Android\sdk'
+$env:GRADLE_USER_HOME = 'C:\Android\gradle'
+$manager = 'C:\Android\cmdline-tools\bin\sdkmanager.bat'
+& $manager "--sdk_root=$env:ANDROID_HOME" --licenses
+& $manager "--sdk_root=$env:ANDROID_HOME" 'platforms;android-37.2' 'build-tools;37.0.0' 'platform-tools'
+.\gradlew.bat :app:assembleDebug
+Get-ChildItem app\build\outputs\apk\debug\*.apk
+.\gradlew.bat :app:testDebugUnitTest :domain:testDebugUnitTest
+.\gradlew.bat check
+```
 
-[![CI](https://img.shields.io/github/actions/workflow/status/mihonapp/mihon/build.yml?labelColor=27303D)](https://github.com/mihonapp/mihon/actions/workflows/build_push.yml)
-[![License: Apache-2.0](https://img.shields.io/github/license/mihonapp/mihon?labelColor=27303D&color=0877d2)](/LICENSE)
-[![Translation status](https://img.shields.io/weblate/progress/mihon?labelColor=27303D&color=946300)](https://hosted.weblate.org/engage/mihon/)
+`gradlew.bat assembleDebug` also builds debug targets across modules. Use the universal APK or the split for the device ABI. Minimum Android 8.0 (API 26), target 36. SDK versions are in `gradle/mihon.versions.toml`; if requested by the Android Gradle plugin, install its matching build tools and `ndk;29.0.14206865` with the same SDK manager.
 
-## Download
+## What changed and where to configure it
 
-[![Mihon Stable](https://img.shields.io/github/release/mihonapp/mihon.svg?maxAge=3600&label=Stable&labelColor=06599d&color=043b69)](https://mihon.app/download)
-[![Mihon Beta](https://img.shields.io/github/v/release/mihonapp/mihon-preview.svg?maxAge=3600&label=Beta&labelColor=2c2c47&color=1c1c39)](https://mihon.app/download)
+Edit `android.defaultConfig` in **`app/build.gradle.kts`** for all external identifiers. Use public client identifiers only.
 
-*Requires Android 8.0 or higher.*
+| Setting | Preview value / behavior |
+| --- | --- |
+| `extensionIndex` → `BuildConfig.EXTENSION_INDEX` | `https://raw.githubusercontent.com/<owner>/manga-repo/repo/index.json`. Replace `<owner>` once the mirror is published. Use the modern JSON index, not `index.min.json` or a stale protobuf snapshot. |
+| `manifestPlaceholders["adMobAppId"]`, `BANNER_UNIT`, `INTERSTITIAL_UNIT` | Google's official Android sample app and fixed-banner / interstitial test units. Keep test IDs in debug when adding production overrides. |
+| `REVENUECAT_KEY` | `test_REPLACE_ME` deliberately disables billing and selects the free tier. Use a real RevenueCat test-store public key for development or the Google Play app's public `goog_…` key with a Play test track. Configure a current offering with subscription packages granting **`member`**. |
 
-## Features
+Paths below are relative to `app/src/main/java/`.
 
-<div align="left">
+- `eu/kanade/tachiyomi/extension/ExtensionManager.kt` seeds removable stores offline before extension discovery. While `<owner>` remains, the app skips network calls to the placeholder and includes the public Keiyoushi index. A configured build replaces a retained placeholder; fresh installs then seed just the mirror. Existing users can remove the fallback. The seed uses the current upstream APK signer. A separately signed patch needs its own trust decision; Android also requires matching signatures to upgrade installed packages.
+- `eu/kanade/domain/source/service/SourcePreferences.kt` defaults to Safe + Mixed, with NSFW disabled and a Teen rating limit. The existing Browse settings control these filters. `LocaleHelper.kt` enables English, French, multilingual and device-language sources. Android chooses the UI locale. The new membership resources are in `app/src/main/res/values{,-fr}/membership.xml`.
+- `mihon/feature/ads/ReaderAds.kt` owns the SDK calls. Banners are limited to Library and Browse; enabling adult content, disabling installed-extension filtering, or showing a library with mature or unverified sources suppresses them. Chapter ads require a known safe source and no mature rating. `ChapterBreaks.kt` requires three forward transitions in the reader and at least ten minutes since the last display across sessions. No initial-open, reload, reverse or skipped-chapter ad. A late load never triggers display. There are no placements in the WebView or challenge flow.
+- `mihon/feature/membership/Membership.kt` checks the entitlement at foregrounding and on customer updates, purchase and restore. A pending entitlement check suppresses ads. **More → Go Premium** uses the existing support route (`mihon/feature/support/SupportUsScreen.kt`) for localized store pricing, purchases and restoration. Members get a badge and no ads. Cloud sync is marked coming soon.
+- New book icon, label and About credits. Upstream donation prompts, app update feed and telemetry are disabled. Existing external reader help links and tracker integrations still refer to upstream services.
 
-* Local reading of content.
-* A configurable reader with multiple viewers, reading directions and other settings.
-* Tracker support: [MangaBaka](https://mangabaka.org), [MyAnimeList](https://myanimelist.net/), [AniList](https://anilist.co/), [Kitsu](https://kitsu.app/), [MangaUpdates](https://mangaupdates.com), [Shikimori](https://shikimori.one), [Bangumi](https://bgm.tv/), and [Hikka](https://hikka.io/) support.
-* Categories to organize your library.
-* Light and dark themes.
-* Schedule updating your library for new chapters.
-* Create backups locally to read offline or to your desired cloud service.
-* Plus much more...
+## Before distribution
 
-</div>
+This preview has no cloud backend, shared account login, direct-payment service, production consent flow, privacy policy, custom update feed or automatic captcha sheet. It retains the upstream in-app WebView. Validate store-specific extension installation, permissions, OAuth redirects, billing, ad consent and signed APK upgrades on devices before distribution. The inherited `foss` build type includes the new SDKs too.
 
-## Contributing
+Debug uses the standard debug key. Release is unsigned unless an untracked root `keystore.properties` supplies `storeFile` (absolute or relative to `app/`), `storePassword`, `keyAlias` and `keyPassword`. Choose the Play upload and direct APK signing strategy before release. Do not use upstream publishing workflows for this fork.
 
-[Code of conduct](./CODE_OF_CONDUCT.md) · [Contributing guide](./CONTRIBUTING.md)
+## License
 
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
-
-Before reporting a new issue, take a look at the [FAQ](https://mihon.app/docs/faq/general), the [changelog](https://mihon.app/changelogs/) and the already opened [issues](https://github.com/mihonapp/mihon/issues); if you got any questions, join our [Discord server](https://discord.gg/mihon).
-
-
-### Repositories
-
-[![mihonapp/website - GitHub](https://github-stats-extended.vercel.app/api/pin/?username=mihonapp&repo=website&bg_color=161B22&text_color=c9d1d9&title_color=0877d2&icon_color=0877d2&border_radius=8&hide_border=true&description_lines_count=2)](https://github.com/mihonapp/website/)
-[![mihonapp/bitmap.kt - GitHub](https://github-stats-extended.vercel.app/api/pin/?username=mihonapp&repo=bitmap.kt&bg_color=161B22&text_color=c9d1d9&title_color=0877d2&icon_color=0877d2&border_radius=8&hide_border=true&description_lines_count=2)](https://github.com/mihonapp/bitmap.kt/)
-
-### Credits
-
-Thank you to all the people who have contributed!
-
-<a href="https://github.com/mihonapp/mihon/graphs/contributors">
-    <img src="https://contrib.rocks/image?repo=mihonapp/mihon" alt="Mihon app contributors" title="Mihon app contributors" width="800"/>
-</a>
-
-### Disclaimer
-
-The developer(s) of this application does not have any affiliation with the content providers available, and this application hosts zero content.
-
-### License
-
-<pre>
-Copyright © 2015 Javier Tomás
-Copyright © 2024 Mihon Open Source Project
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-</pre>
-
-</div>
+Copyright © 2015 Javier Tomás. Copyright © 2024 Mihon Open Source Project. Fork changes include branding, default sources, advertising and membership. Distributed under the [Apache License, Version 2.0](LICENSE). Third-party SDKs retain their respective licenses.

@@ -46,7 +46,7 @@ class SourcePreferences(
 
     val enabledContentWarnings: Preference<Set<ContentWarning>> = preferenceStore.getEnumSet(
         "enabled_content_warnings",
-        setOf(ContentWarning.SAFE, ContentWarning.MIXED, ContentWarning.NSFW),
+        setOf(ContentWarning.SAFE, ContentWarning.MIXED),
     )
 
     val maxContentRating: Preference<ContentRating> = preferenceStore.getEnum(
@@ -73,6 +73,8 @@ class SourcePreferences(
     val hideInLibraryItems: Preference<Boolean> = preferenceStore.getBoolean("browse_hide_in_library_items", false)
 
     val extensionRepos: Preference<Set<String>> = preferenceStore.getStringSet("extension_repos", emptySet())
+
+    val seededStoreUrl = preferenceStore.getString(Preference.appStateKey("seeded_store_url"))
 
     val extensionUpdatesCount: Preference<Int> = preferenceStore.getInt("ext_updates_count", 0)
 

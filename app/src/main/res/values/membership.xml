@@ -1,0 +1,13 @@
+<resources>
+    <string name="go_premium">Go Premium</string>
+    <string name="member">Member</string>
+    <string name="premium_benefits">Read without ads</string>
+    <string name="premium_detail">No banners in your library or while browsing. No ads between chapters.</string>
+    <string name="premium_cloud">Cloud sync • Coming soon</string>
+    <string name="premium_cloud_detail">Library and reading progress sync is in development. Your data stays on this device for now.</string>
+    <string name="restore_purchases">Restore purchases</string>
+    <string name="billing_unavailable">Subscriptions are unavailable in this build or store.</string>
+    <string name="membership_not_found">No active membership found.</string>
+    <string name="billing_error">Could not reach the store. Please try again.</string>
+    <string name="premium_plan">%1$s · %2$s</string>
+</resources>

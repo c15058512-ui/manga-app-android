@@ -1,138 +1,73 @@
 package mihon.feature.support
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
+import androidx.compose.material3.Badge
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AppBar
-import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.tachiyomi.R
 import mihon.core.navigation.LocalNavigator
-import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.automirroredrounded.OpenInNew
-import mihon.icons.simpleicons.Discord
-import mihon.icons.simpleicons.OpenCollective
-import mihon.icons.simpleicons.Patreon
-import mihon.icons.simpleicons.SimpleIcons
-import tachiyomi.core.common.Constants
-import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.material.padding
-import tachiyomi.presentation.core.i18n.stringResource
+import mihon.feature.membership.Membership
 
 @Composable
 fun SupportUsScreen() {
     val navigator = LocalNavigator.current
-    val uriHandler = LocalUriHandler.current
+    val activity = LocalActivity.current
+    val state by Membership.state.collectAsState()
+    LaunchedEffect(Unit) { Membership.loadPackages() }
 
     Scaffold(
         topBar = {
             AppBar(
-                title = stringResource(MR.strings.label_support_us),
+                title = stringResource(if (state.member == true) R.string.member else R.string.go_premium),
                 navigateUp = navigator::pop,
             )
         },
-    ) { paddingValues ->
+    ) { insets ->
         Column(
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-            modifier = Modifier.verticalScroll(rememberScrollState()).padding(
-                remember(paddingValues) {
-                    object : PaddingValues {
-                        override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp {
-                            return paddingValues.calculateLeftPadding(layoutDirection) +
-                                MaterialTheme.padding.medium
-                        }
-
-                        override fun calculateTopPadding(): Dp {
-                            return 0.dp
-                        }
-
-                        override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp {
-                            return paddingValues.calculateRightPadding(layoutDirection) +
-                                MaterialTheme.padding.medium
-                        }
-
-                        override fun calculateBottomPadding(): Dp {
-                            return 0.dp
-                        }
-                    }
-                },
-            ),
+            modifier = Modifier.padding(insets).verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Spacer(modifier = Modifier.height(paddingValues.calculateTopPadding()))
-
-            Text(
-                text = stringResource(MR.strings.supportUsScreen_perks),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium),
-            )
-
-            SupportItem(
-                icon = SimpleIcons.Patreon,
-                title = stringResource(MR.strings.supportUsScreen_donationPlatform_patreon),
-                onClick = { uriHandler.openUri(Constants.URL_DONATE_PATREON) },
-            )
-            SupportItem(
-                icon = SimpleIcons.OpenCollective,
-                title = stringResource(MR.strings.supportUsScreen_donationPlatform_opencollective),
-                onClick = { uriHandler.openUri(Constants.URL_DONATE_OPENCOLLECTIVE) },
-            )
-
-            Text(
-                text = stringResource(MR.strings.supportUsScreen_currentlySupportedBy, 200),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium),
-            )
-
-            Text(
-                text = stringResource(MR.strings.supportUsScreen_contactForDetailsMessage),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium),
-            )
-
-            SupportItem(
-                icon = SimpleIcons.Discord,
-                title = stringResource(MR.strings.supportUsScreen_contactPlatform),
-                onClick = { uriHandler.openUri(Constants.URL_DISCORD) },
-            )
-
-            Spacer(modifier = Modifier.height(paddingValues.calculateBottomPadding()))
+            if (state.member == true) {
+                Badge { Text(stringResource(R.string.member), modifier = Modifier.padding(4.dp)) }
+            }
+            Text(stringResource(R.string.premium_benefits), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.premium_detail))
+            Text(stringResource(R.string.premium_cloud), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.premium_cloud_detail))
+            if (state.member != true) {
+                if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                state.message?.let { Text(stringResource(it)) }
+                state.packages.forEach { plan ->
+                    Button(
+                        onClick = { activity?.let { Membership.purchase(it, plan) } },
+                        enabled = !state.busy && activity != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.premium_plan, plan.product.name, plan.product.price.formatted))
+                    }
+                }
+                TextButton(onClick = Membership::restore, enabled = !state.busy && Membership.configured) {
+                    Text(stringResource(R.string.restore_purchases))
+                }
+            }
         }
-    }
-}
-
-@Composable
-private fun SupportItem(
-    icon: ImageVector,
-    title: String,
-    onClick: () -> Unit,
-) {
-    Card {
-        TextPreferenceWidget(
-            title = title,
-            icon = icon,
-            widget = {
-                Icon(
-                    imageVector = MaterialSymbols.AutoMirroredRounded.OpenInNew,
-                    contentDescription = null,
-                )
-            },
-            onPreferenceClick = onClick,
-        )
     }
 }
