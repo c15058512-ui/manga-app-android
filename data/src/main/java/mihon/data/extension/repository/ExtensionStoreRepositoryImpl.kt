@@ -114,10 +114,10 @@ class ExtensionStoreRepositoryImpl(
         )
     }
 
-    override suspend fun fetchExtensions(): List<Extension.Available> {
+    override suspend fun fetchExtensions(stores: List<ExtensionStore>): List<Extension.Available> {
         return try {
             supervisorScope {
-                getAll().filterNot { "<owner>" in it.indexUrl }.map { store ->
+                stores.filterNot { "<owner>" in it.indexUrl }.map { store ->
                     async {
                         service.getExtensions(store).onFailure {
                             this@ExtensionStoreRepositoryImpl.logcat(LogPriority.ERROR, it) {

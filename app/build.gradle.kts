@@ -37,7 +37,7 @@ android {
     defaultConfig {
         applicationId = "app.mangareader"
 
-        val extensionIndex = "https://raw.githubusercontent.com/<owner>/manga-repo/repo/index.json"
+        val extensionIndex = "https://raw.githubusercontent.com/c15058512-ui/manga-repo/repo/index.json"
         buildConfigField("String", "EXTENSION_INDEX", "\"$extensionIndex\"")
         buildConfigField("String", "REVENUECAT_KEY", "\"test_REPLACE_ME\"")
         // Google's sample application and test units. Never use live inventory in development.

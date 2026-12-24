@@ -2,7 +2,10 @@ package eu.kanade.tachiyomi.extension
 
 import eu.kanade.tachiyomi.data.backup.models.backupExtensionStoreMapper
 import eu.kanade.tachiyomi.data.backup.restore.restorers.ExtensionStoreRestorer
+import eu.kanade.tachiyomi.extension.model.Extension
 import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import mihon.domain.extension.model.ExtensionStore
@@ -69,6 +72,41 @@ class DefaultExtensionStoreTest {
 
         repository.seedDefaultStore(placeholder, seeded)
         assertTrue(stores.isEmpty())
+    }
+
+    @Test
+    fun `retained preview store is only fetched if the mirror fails on upgrade`() = runTest {
+        repository.seedDefaultStore(placeholder, seeded)
+        repository.seedDefaultStore(mirror, seeded)
+        val primary = stores.getValue(mirror)
+        val backup = stores.getValue(fallback)
+        val listing = mockk<Extension.Available> { every { store } returns primary }
+        coEvery { repository.fetchExtensions(listOf(primary)) } returns listOf(listing)
+
+        assertEquals(listOf(listing), repository.fetchStoreListings(mirror))
+        coVerify(exactly = 0) { repository.fetchExtensions(listOf(backup)) }
+    }
+
+    @Test
+    fun `unavailable mirror falls back without adding a permanent store`() = runTest {
+        repository.seedDefaultStore(mirror, seeded)
+        val primary = stores.getValue(mirror)
+        val listing = mockk<Extension.Available>()
+        coEvery { repository.fetchExtensions(listOf(primary)) } returns emptyList()
+        coEvery { repository.fetchExtensions(match { it.single().indexUrl == fallback }) } returns listOf(listing)
+
+        assertEquals(listOf(listing), repository.fetchStoreListings(mirror))
+        assertEquals(setOf(mirror), stores.keys)
+    }
+
+    @Test
+    fun `removing the mirror does not trigger a fallback request`() = runTest {
+        repository.seedDefaultStore(mirror, seeded)
+        repository.remove(mirror)
+        coEvery { repository.fetchExtensions(emptyList()) } returns emptyList()
+
+        assertTrue(repository.fetchStoreListings(mirror).isEmpty())
+        coVerify(exactly = 1) { repository.fetchExtensions(any()) }
     }
 
     @Test

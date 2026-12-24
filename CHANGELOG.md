@@ -3,7 +3,7 @@
 ## Manga Reader 0.1.0 preview
 
 - Android, Settings and About now show the same Manga Reader version.
-- Browse Keiyoushi while the Manga Reader store is being prepared. English and French are enabled and adult sources are off by default.
+- Browse the Manga Reader extension store. Keiyoushi is available as a backup if the store cannot load. English and French are enabled and adult sources are off by default.
 - Changes to content filters now update the catalogue immediately. The default rating stays at Teen after restarting.
 - French navigation and library buttons fit on small screens. Extension filters and warnings are available in French.
 - Open More → Go Premium to see membership options or restore purchases.

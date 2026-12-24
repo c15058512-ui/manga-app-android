@@ -229,7 +229,7 @@ class ExtensionManager(
 
     private suspend fun fetchExtensions(): List<Extension.Available> {
         initialized.await()
-        return extensionStoreRepository.fetchExtensions()
+        return extensionStoreRepository.fetchStoreListings(BuildConfig.EXTENSION_INDEX)
     }
 
     private fun setAvailableExtensions(extensions: List<Extension.Available>) {
@@ -420,7 +420,7 @@ class ExtensionManager(
     }
 
     private fun assignStores(stores: List<ExtensionStore>) {
-        this.stores = stores
+        this.stores = stores.sortedByDescending { it.indexUrl == BuildConfig.EXTENSION_INDEX }
         loadedExtensionMapFlow.update { extensions ->
             extensions.mapValues { (_, extension) -> extension.copy(store = extension.pickStore()) }
         }
