@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
+import tachiyomi.core.common.preference.InMemoryPreferenceStore.InMemoryPreference
 import tachiyomi.domain.chapter.model.Chapter
 
 class ReaderStartTest {
@@ -22,8 +23,24 @@ class ReaderStartTest {
     private val start = ViewerChapters(first, null, second)
 
     @Test
-    fun `a right swipe advances from page one by default with no page before it`() {
+    fun `new readers scroll vertically through pages and into the next chapter by default`() {
         val preferences = ReaderPreferences(InMemoryPreferenceStore())
+        val mode = ReadingMode.fromPreference(preferences.defaultReadingMode.get())
+        assertEquals(ReadingMode.WEBTOON, mode)
+        assertEquals(ReadingMode.Direction.Vertical, mode.direction)
+
+        val webtoon = WebtoonItems()
+        webtoon.setChapters(start, preferences.alwaysShowChapterTransition.get())
+        val pages = requireNotNull(first.pages) + requireNotNull(second.pages)
+        assertEquals(pages, webtoon.items.filterIsInstance<ReaderPage>())
+    }
+
+    @Test
+    fun `a saved right-to-left mode still advances from page one with a right swipe`() {
+        val store = InMemoryPreferenceStore(
+            sequenceOf(InMemoryPreference("pref_default_reading_mode_key", initialData = 2, defaultValue = 2)),
+        )
+        val preferences = ReaderPreferences(store)
         val mode = ReadingMode.fromPreference(preferences.defaultReadingMode.get())
         assertEquals(ReadingMode.RIGHT_TO_LEFT, mode)
         val pager = PagerItems(isReversed = mode == ReadingMode.RIGHT_TO_LEFT)
