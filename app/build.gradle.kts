@@ -45,8 +45,8 @@ android {
         buildConfigField("String", "BANNER_UNIT", "\"ca-app-pub-3940256099942544/6300978111\"")
         buildConfigField("String", "INTERSTITIAL_UNIT", "\"ca-app-pub-3940256099942544/1033173712\"")
 
-        versionCode = 39
-        versionName = "0.21.3"
+        versionCode = 40
+        versionName = "0.1.0"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "false")
@@ -424,13 +424,6 @@ androidComponents {
         variant.buildConfigField("String", "COMMIT_COUNT", latestCommitCount.map { "\"$it\"" })
         variant.buildConfigField("String", "COMMIT_SHA", latestCommitSha.map { "\"$it\"" })
         variant.buildConfigField("String", "BUILD_TIME", buildTime.map { "\"$it\"" })
-
-        if (isUnstableBuild) {
-            variant.outputs.forEach { output ->
-                val versionName = output.versionName.get()
-                output.versionName.set(latestCommitCount.map { "$versionName-$it" })
-            }
-        }
     }
 
     onVariants { variant ->

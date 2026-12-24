@@ -1,6 +1,6 @@
 # Manga Reader for Android
 
-Local preview fork of [Mihon](https://github.com/mihonapp/mihon) at `e432937`, based on version 0.21.3. The application ID is `app.mangareader` (`app.mangareader.dev` for debug). The internal Kotlin namespaces, extension ABI, reader, downloads, library, backup, tracking and in-app WebView are inherited. There is no bundled catalogue of books.
+Manga Reader **0.1.0** (Android version code **40**) is a local preview fork of [Mihon](https://github.com/mihonapp/mihon) at `e432937`, based on upstream version 0.21.3. The application ID is `app.mangareader` (`app.mangareader.dev` for debug). The internal Kotlin namespaces, extension ABI, reader, downloads, library, backup, tracking and in-app WebView are inherited. There is no bundled catalogue of books.
 
 ## Build on Windows
 

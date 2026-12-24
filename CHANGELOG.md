@@ -1,7 +1,8 @@
 # Changelog
 
-## Manga Reader preview
+## Manga Reader 0.1.0 preview
 
+- Android, Settings and About now show the same Manga Reader version.
 - Browse preconfigured extension stores, with English and French enabled and adult sources off by default.
 - Open More → Go Premium to see membership options or restore purchases.
 - Free readers may see test banners and occasional ads between chapters.
