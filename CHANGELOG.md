@@ -2,6 +2,7 @@
 
 ## Manga Reader 0.1.0 preview
 
+- The first page is now the start of the book in every reader. Swipe right to advance in the default reading mode. Swiping back at the beginning keeps you on page one.
 - Android, Settings and About now show the same Manga Reader version.
 - Browse the Manga Reader extension store. Keiyoushi is available as a backup if the store cannot load. English and French are enabled and adult sources are off by default.
 - Changes to content filters now update the catalogue immediately. The default rating stays at Teen after restarting.

@@ -21,12 +21,11 @@ fun viewerItems(
     val prevHasMissingChapters = calculateChapterGap(chapters.currChapter, chapters.prevChapter) > 0
     val nextHasMissingChapters = calculateChapterGap(chapters.nextChapter, chapters.currChapter) > 0
 
-    // Add previous chapter pages and transition
-    chapters.prevChapter?.pages?.let(items::addAll)
-
-    // Skip transition page if the chapter is loaded & current page is not a transition page
-    if (prevHasMissingChapters || forceTransition || chapters.prevChapter?.state !is ReaderChapter.State.Loaded) {
-        items.add(ChapterTransition.Prev(chapters.currChapter, chapters.prevChapter))
+    chapters.prevChapter?.let { previous ->
+        previous.pages?.let(items::addAll)
+        if (prevHasMissingChapters || forceTransition || previous.state !is ReaderChapter.State.Loaded) {
+            items.add(ChapterTransition.Prev(chapters.currChapter, previous))
+        }
     }
 
     // Add current chapter.

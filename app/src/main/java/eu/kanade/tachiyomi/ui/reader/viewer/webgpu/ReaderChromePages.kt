@@ -150,7 +150,7 @@ class ProgressPage(viewer: WebGpuViewer) : ReaderComposePage(viewer) {
     }
 }
 
-/** The page between two chapters, or before the first and after the last. */
+/** The page between two chapters or after the last. */
 class TransitionPage(
     viewer: WebGpuViewer,
     val prevChapter: ReaderChapter?,

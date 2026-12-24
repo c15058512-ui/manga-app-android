@@ -625,7 +625,7 @@ open class WebGpuViewer(
         override val prev: ViewerPage?
             get() = page.chapter.pages?.let { pages ->
                 pages.getOrNull(page.index - 1)?.let { getPage(it, currentPage) } ?: run {
-                    val prevChapter = prevChapter ?: return@run getPage(null, page.chapter, currentPage)
+                    val prevChapter = prevChapter ?: return@run null
 
                     if (prevChapter.state !is ReaderChapter.State.Loaded) {
                         preloadChapterThenRetry(prevChapter)
