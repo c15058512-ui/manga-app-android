@@ -13,6 +13,8 @@ class ExtensionStoreRestorer(
     suspend operator fun invoke(
         backupStore: BackupExtensionStore,
     ) {
+        if ("<owner>" in backupStore.indexUrl) return
+
         extensionStoreRepository.upsert(
             ExtensionStore(
                 indexUrl = backupStore.indexUrl,

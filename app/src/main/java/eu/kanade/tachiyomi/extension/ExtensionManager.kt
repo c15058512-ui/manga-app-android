@@ -167,7 +167,7 @@ class ExtensionManager(
      */
     private suspend fun loadExtensions() = loadMutex.withLock {
         try {
-            seedDefaultStores()
+            extensionStoreRepository.seedDefaultStore(BuildConfig.EXTENSION_INDEX, preferences.seededStoreUrl)
             val extensions = ExtensionLoader.loadExtensions(context, loadedExtensionMapFlow.value)
 
             loadedExtensionMapFlow.value = extensions
@@ -186,39 +186,6 @@ class ExtensionManager(
             // Release anything waiting on the extensions whether or not the load worked
             initialized.complete(Unit)
         }
-    }
-
-    private suspend fun seedDefaultStores() {
-        val previous = preferences.seededStoreUrl.get()
-        if (previous == BuildConfig.EXTENSION_INDEX) return
-        if (previous.isNotEmpty()) {
-            // Replace a preview placeholder only if the user kept it.
-            if ("<owner>" !in previous || extensionStoreRepository.getAll().none { it.indexUrl == previous }) return
-        }
-
-        // Seed offline before extension discovery. Both indexes currently serve Keiyoushi-signed APKs.
-        val mirror = ExtensionStore(
-            indexUrl = BuildConfig.EXTENSION_INDEX,
-            name = "Manga Reader",
-            badgeLabel = "MR",
-            signingKey = "9add655a78e96c4ec7a53ef89dccb557cb5d767489fac5e785d671a5a75d4da2",
-            contact = ExtensionStore.Contact("https://keiyoushi.github.io", null),
-            isLegacy = false,
-            extensionListUrl = null,
-            iconUrl = null,
-        )
-        extensionStoreRepository.upsert(mirror)
-        if ("<owner>" in mirror.indexUrl) {
-            extensionStoreRepository.upsert(
-                mirror.copy(
-                    indexUrl = "https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.json",
-                    name = "Keiyoushi",
-                    badgeLabel = "KEI",
-                ),
-            )
-        }
-        if (previous.isNotEmpty()) extensionStoreRepository.remove(previous)
-        preferences.seededStoreUrl.set(mirror.indexUrl)
     }
 
     /**
