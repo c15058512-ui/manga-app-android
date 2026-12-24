@@ -1,0 +1,35 @@
+<resources>
+    <!-- Android overrides for the preview. Keep the upstream Weblate files intact. -->
+    <string name="licenses">Licences open source</string>
+
+    <string name="pref_category_extensions">Extensions</string>
+    <string name="pref_allowed_content_warnings">Contenus autorisés</string>
+    <string name="pref_max_content_rating">Classification maximale des extensions</string>
+    <string name="content_rating_everyone">Tout public</string>
+    <string name="content_rating_teen">Adolescents</string>
+    <string name="content_rating_mature">Public averti</string>
+    <string name="content_rating_adults">Adultes uniquement</string>
+    <string name="pref_apply_content_warnings_to_installed">Filtrer aussi les extensions installées</string>
+    <string name="pref_apply_content_warnings_to_installed_summary">Si vous désactivez ce filtre, les extensions installées restent actives et à jour, quel que soit leur contenu.</string>
+    <string name="content_warnings_info">Les extensions filtrées sont masquées. Si elles sont déjà installées, elles restent visibles, mais leurs sources sont désactivées. Les extensions non officielles ou mal classées peuvent encore afficher du contenu 18+.</string>
+
+    <string name="ext_info_warning">Avertissement</string>
+    <string name="ext_content_warning_safe">Tout public</string>
+    <string name="ext_content_warning_mixed">Mixte</string>
+    <string name="ext_content_warning_nsfw">18+</string>
+    <string name="ext_content_warning_mixed_description">Les sources de cette extension peuvent proposer à la fois du contenu tout public et du contenu 18+.</string>
+    <string name="ext_content_warning_nsfw_description">Les sources de cette extension proposent principalement du contenu 18+.</string>
+    <string name="ext_filtered">Filtrée</string>
+    <string name="ext_filtered_message">Vos filtres excluent le contenu de cette extension. Ses sources sont donc indisponibles.</string>
+    <string name="ext_not_loaded">Non chargée</string>
+    <string name="ext_not_loaded_dialog">Chargement impossible</string>
+    <string name="ext_not_loaded_details">Pourquoi cette extension ne se charge pas</string>
+    <string name="ext_copy_stacktrace">Copier la trace d’erreur</string>
+    <string name="ext_unsigned_message">Cette extension ne porte aucune signature à vérifier.</string>
+    <string name="ext_unsupported">Extension incompatible</string>
+    <string name="ext_unsupported_install_message">Cette extension utilise une version de la bibliothèque d’extensions incompatible avec l’application. Impossible de l’installer.\n\nEssayez de mettre à jour l’application ou attendez une nouvelle version de l’extension.</string>
+    <string name="ext_unsupported_message">Cette extension utilise une version de la bibliothèque d’extensions que l’application ne peut pas charger. Essayez de mettre à jour l’application ou l’extension.</string>
+    <string name="ext_malformed_message">Il manque des informations nécessaires au chargement de cette extension.</string>
+    <string name="ext_load_failed_message">Une erreur a empêché le chargement de cette extension. Ses sources sont indisponibles.</string>
+    <string name="ext_confirm_uninstall">Désinstaller cette extension ?</string>
+</resources>

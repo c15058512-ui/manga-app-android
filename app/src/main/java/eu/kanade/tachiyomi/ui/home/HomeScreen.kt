@@ -79,6 +79,7 @@ sealed interface TopLevelRoute : NavKey {
             return TabOptions(
                 title = stringResource(MR.strings.label_library),
                 icon = rememberAnimatedVectorPainter(image, isSelected),
+                label = androidx.compose.ui.res.stringResource(R.string.nav_library),
             )
         }
     }
@@ -91,6 +92,7 @@ sealed interface TopLevelRoute : NavKey {
             return TabOptions(
                 title = stringResource(MR.strings.label_recent_updates),
                 icon = rememberAnimatedVectorPainter(image, isSelected),
+                label = androidx.compose.ui.res.stringResource(R.string.nav_updates),
             )
         }
     }
@@ -264,8 +266,7 @@ private fun NavigationSuiteItem(
         },
         label = {
             Text(
-                text = options.title,
-                style = MaterialTheme.typography.labelLarge,
+                text = options.label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -342,6 +343,7 @@ data class ShowBottomNavEvent(val visible: Boolean)
 data class TabOptions(
     val title: String,
     val icon: Painter,
+    val label: String = title,
 )
 
 private val spec = materialFadeThroughIn(

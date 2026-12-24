@@ -55,6 +55,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -209,6 +211,7 @@ fun MangaActionRow(
             } else {
                 stringResource(MR.strings.add_to_library)
             },
+            label = androidx.compose.ui.res.stringResource(if (favorite) R.string.manga_added else R.string.manga_add),
             icon = if (favorite) MaterialSymbols.RoundedFilled.Favorite else MaterialSymbols.Rounded.Favorite,
             color = if (favorite) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
             onClick = onAddToLibraryClicked,
@@ -738,6 +741,7 @@ private fun RowScope.MangaActionButton(
     color: Color,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    label: String = title,
 ) {
     TextButton(
         onClick = onClick,
@@ -753,7 +757,8 @@ private fun RowScope.MangaActionButton(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = title,
+                text = label,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = title },
                 color = color,
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center,
