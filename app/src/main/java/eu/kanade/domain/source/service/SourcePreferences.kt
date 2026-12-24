@@ -51,8 +51,7 @@ class SourcePreferences(
 
     val maxContentRating: Preference<ContentRating> = preferenceStore.getEnum(
         "max_content_rating",
-        // Mature may contain sexual content, which hiding NSFW extensions asks to keep out
-        if (ContentWarning.NSFW in enabledContentWarnings.get()) ContentRating.Adults else ContentRating.Teen,
+        ContentRating.Teen,
     )
 
     val applyContentWarningsToInstalled: Preference<Boolean> = preferenceStore.getBoolean(

@@ -4,6 +4,7 @@
 
 - Android, Settings and About now show the same Manga Reader version.
 - Browse Keiyoushi while the Manga Reader store is being prepared. English and French are enabled and adult sources are off by default.
+- Changes to content filters now update the catalogue immediately. The default rating stays at Teen after restarting.
 - Open More → Go Premium to see membership options or restore purchases.
 - Free readers may see test banners and occasional ads between chapters.
 
