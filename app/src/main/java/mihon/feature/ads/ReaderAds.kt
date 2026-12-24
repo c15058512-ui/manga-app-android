@@ -13,6 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
@@ -27,6 +30,7 @@ import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.R
 import mihon.app.di.appGraph
 import mihon.domain.extension.model.ContentWarning
 import mihon.feature.membership.Membership
@@ -60,11 +64,14 @@ fun ReaderBanner() {
         .collectAsState(initial = false)
     if (!filterInstalled || warnings?.contains(ContentWarning.NSFW) != false ||
         (rating ?: ContentRating.Adults) > ContentRating.Teen
-    ) return
+    ) {
+        return
+    }
 
+    val bannerLabel = stringResource(R.string.ad_banner)
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         AndroidView(
-            modifier = Modifier.size(320.dp, 50.dp),
+            modifier = Modifier.size(320.dp, 50.dp).semantics { contentDescription = bannerLabel },
             factory = { context ->
                 AdView(context).apply {
                     setAdSize(AdSize.BANNER)

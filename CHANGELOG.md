@@ -7,7 +7,7 @@
 - Changes to content filters now update the catalogue immediately. The default rating stays at Teen after restarting.
 - French navigation and library buttons fit on small screens. Extension filters and warnings are available in French.
 - Open More → Go Premium to see membership options or restore purchases.
-- Free readers may see test banners and occasional ads between chapters.
+- Free readers may see test banners and occasional ads between chapters. Banner labels are available in English and French.
 
 All notable changes to this project will be documented in this file.
 

@@ -1,4 +1,5 @@
 <resources>
+    <string name="ad_banner">Publicité</string>
     <string name="go_premium">Passer à Premium</string>
     <string name="member">Membre</string>
     <string name="premium_benefits">Lisez sans publicité</string>
