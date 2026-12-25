@@ -42,6 +42,7 @@ import eu.kanade.presentation.more.settings.screen.data.StorageInfo
 import eu.kanade.presentation.more.settings.widget.BasePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
 import eu.kanade.presentation.util.relativeTimeSpanString
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateWorker
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreWorker
 import eu.kanade.tachiyomi.data.export.LibraryExporter
@@ -56,6 +57,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import logcat.LogPriority
 import mihon.app.di.appGraph
+import mihon.core.navigation.CloudSyncRoute
 import mihon.core.navigation.CreateBackupRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.RestoreBackupRoute
@@ -101,9 +103,22 @@ data object SettingsDataScreen : SearchableSettings {
         val backupPreferences = remember { context.appGraph.backupPreferences }
         val storagePreferences = remember { context.appGraph.storagePreferences }
 
+        val navigator = LocalNavigator.current
+
         return listOf(
             getStorageLocationPref(storagePreferences = storagePreferences),
             Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_storage_location_info)),
+
+            Preference.PreferenceGroup(
+                title = context.getString(R.string.cloud_sync_title),
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.TextPreference(
+                        title = context.getString(R.string.cloud_sync_title),
+                        subtitle = context.getString(R.string.cloud_sync_summary),
+                        onClick = { navigator.push(CloudSyncRoute) },
+                    ),
+                ),
+            ),
 
             getBackupAndRestoreGroup(backupPreferences = backupPreferences),
             getDataGroup(),

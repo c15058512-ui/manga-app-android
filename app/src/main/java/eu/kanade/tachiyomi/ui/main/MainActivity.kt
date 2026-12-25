@@ -67,6 +67,7 @@ import eu.kanade.presentation.components.IndexingBannerBackgroundColor
 import eu.kanade.presentation.more.AppMigratingScreen
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionStoreDeepLinkEvent
 import eu.kanade.presentation.more.settings.screen.openSettings
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.extension.ExtensionManager
@@ -557,8 +558,8 @@ class MainActivity : BaseActivity() {
                 if (intent.data.toString().endsWith(".tachibk")) {
                     navigator.replaceAll(RestoreBackupRoute(intent.data.toString()))
                 }
-                // Deep link to add extension store
-                else if (intent.isAddExtensionStoreIntent()) {
+                // Deep link to add extension store (direct APK flavor only)
+                else if (BuildConfig.APK_EXTENSIONS_ENABLED && intent.isAddExtensionStoreIntent()) {
                     intent.data?.getQueryParameter("url")?.let { repoUrl ->
                         navigator.replaceAll(ExtensionStoresRoute)
                         resultEventBus.sendResult(ExtensionStoreDeepLinkEvent(repoUrl))

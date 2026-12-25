@@ -40,7 +40,7 @@ android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
-        applicationId = "app.mangareader"
+        applicationId = "app.satsu.reader"
 
         val extensionIndex = configProp(
             "extensionIndex",
@@ -55,17 +55,19 @@ android {
         val privacyPolicyUrl = configProp(
             "privacyPolicyUrl",
             "PRIVACY_POLICY_URL",
-            "https://github.com/c15058512-ui/manga-app-android/blob/main/PRIVACY.md",
+            "https://getsatsu.app/privacy.html",
         )
         val termsUrl = configProp(
             "termsUrl",
             "TERMS_URL",
-            "https://github.com/c15058512-ui/manga-app-android/blob/main/TERMS.md",
+            "https://getsatsu.app/terms.html",
         )
         val revenueCatKey = configProp("revenueCatKey", "REVENUECAT_KEY", "")
         val adMobAppId = configProp("adMobAppId", "ADMOB_APP_ID", "")
         val bannerUnit = configProp("bannerUnit", "BANNER_UNIT", "")
         val interstitialUnit = configProp("interstitialUnit", "INTERSTITIAL_UNIT", "")
+        val sentryDsn = configProp("sentryDsn", "SENTRY_DSN", "")
+        val syncBaseUrl = configProp("syncBaseUrl", "SYNC_BASE_URL", "https://sync.getsatsu.app")
 
         buildConfigField("String", "EXTENSION_INDEX", "\"$extensionIndex\"")
         buildConfigField("String", "EXTENSION_SIGNING_KEY", "\"$extensionSigningKey\"")
@@ -75,14 +77,32 @@ android {
         manifestPlaceholders["adMobAppId"] = adMobAppId.ifBlank { "ca-app-pub-3940256099942544~3347511713" }
         buildConfigField("String", "BANNER_UNIT", "\"$bannerUnit\"")
         buildConfigField("String", "INTERSTITIAL_UNIT", "\"$interstitialUnit\"")
+        buildConfigField("String", "SENTRY_DSN", "\"$sentryDsn\"")
+        buildConfigField("String", "SYNC_BASE_URL", "\"$syncBaseUrl\"")
 
-        versionCode = 40
-        versionName = "0.1.0"
+        versionCode = 41
+        versionName = "0.2.0"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "false")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("boolean", "APK_EXTENSIONS_ENABLED", "false")
+            buildConfigField("String", "EXTENSION_INDEX", "\"\"")
+            buildConfigField("String", "DISTRIBUTION_FLAVOR", "\"play\"")
+        }
+        create("direct") {
+            dimension = "distribution"
+            applicationIdSuffix = ".direct"
+            buildConfigField("boolean", "APK_EXTENSIONS_ENABLED", "true")
+            buildConfigField("String", "DISTRIBUTION_FLAVOR", "\"direct\"")
+        }
     }
 
     val envStoreFile = providers.environmentVariable("SIGNING_STORE_FILE").orNull
@@ -159,6 +179,7 @@ android {
             buildConfigField("String", "REVENUECAT_KEY", "\"\"")
             buildConfigField("String", "BANNER_UNIT", "\"\"")
             buildConfigField("String", "INTERSTITIAL_UNIT", "\"\"")
+            buildConfigField("String", "SENTRY_DSN", "\"\"")
 
             matchingFallbacks.addAll(commonMatchingFallbacks)
         }
@@ -291,6 +312,7 @@ dependencies {
         add(config, libs.google.ads)
         add(config, libs.google.ump)
         add(config, libs.revenuecat.purchases)
+        add(config, libs.sentry.android)
     }
 
     baselineProfile(projects.baselineProfile)
@@ -364,6 +386,9 @@ dependencies {
 
     // HTML parser
     implementation(libs.jsoup)
+
+    // Embedded JS runtime (declarative source packs)
+    implementation(libs.quickJs)
 
     // Disk
     implementation(libs.unifile)

@@ -96,24 +96,28 @@ class ExtensionManager(
     val notLoadedExtensionsFlow = notLoadedExtensionMapFlow.mapExtensionsWhenInitialized()
 
     init {
-        scope.launch(Dispatchers.IO) {
-            loadExtensions()
-            ExtensionInstallReceiver(InstallationListener(), scope).register(context)
+        if (!BuildConfig.APK_EXTENSIONS_ENABLED) {
+            initialized.complete(Unit)
+        } else {
+            scope.launch(Dispatchers.IO) {
+                loadExtensions()
+                ExtensionInstallReceiver(InstallationListener(), scope).register(context)
 
-            // Everything the load decision rests on can change while running, so decide again
-            merge(
-                trustExtension.changes(),
-                preferences.enabledContentWarnings.changes().distinctUntilChanged().drop(1).map {},
-                preferences.applyContentWarningsToInstalled.changes().distinctUntilChanged().drop(1).map {},
-            )
-                .collectLatest { loadExtensions() }
-        }
+                // Everything the load decision rests on can change while running, so decide again
+                merge(
+                    trustExtension.changes(),
+                    preferences.enabledContentWarnings.changes().distinctUntilChanged().drop(1).map {},
+                    preferences.applyContentWarningsToInstalled.changes().distinctUntilChanged().drop(1).map {},
+                )
+                    .collectLatest { loadExtensions() }
+            }
 
-        // Extensions are only reloaded when the set of signing keys changes, which misses a store being
-        // removed while another with the same key stays, or a store being renamed
-        scope.launch(Dispatchers.IO) {
-            initialized.await()
-            extensionStoreRepository.getAllAsFlow().collect(::assignStores)
+            // Extensions are only reloaded when the set of signing keys changes, which misses a store being
+            // removed while another with the same key stays, or a store being renamed
+            scope.launch(Dispatchers.IO) {
+                initialized.await()
+                extensionStoreRepository.getAllAsFlow().collect(::assignStores)
+            }
         }
     }
 
@@ -192,6 +196,7 @@ class ExtensionManager(
      * Finds the available extensions in the stores and updates [availableExtensionListFlow].
      */
     suspend fun findAvailableExtensions() {
+        if (!BuildConfig.APK_EXTENSIONS_ENABLED) return
         val extensions: List<Extension.Available> = try {
             fetchExtensions()
         } catch (e: Exception) {
@@ -208,6 +213,7 @@ class ExtensionManager(
      * installed extensions that have an update. Stays silent when the stores can't be reached.
      */
     suspend fun checkForUpdates() {
+        if (!BuildConfig.APK_EXTENSIONS_ENABLED) return
         initialized.await()
         val extensions = try {
             updateExtensionStores()

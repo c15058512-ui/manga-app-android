@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.R
+import mihon.core.navigation.CloudSyncRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.feature.membership.Membership
 import java.text.DateFormat
@@ -62,6 +63,12 @@ fun SupportUsScreen() {
                         stringResource(R.string.premium_renews, formatted),
                         style = MaterialTheme.typography.bodySmall,
                     )
+                }
+                OutlinedButton(
+                    onClick = { navigator.push(CloudSyncRoute) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.cloud_sync_title))
                 }
                 OutlinedButton(
                     onClick = { uriHandler.openUri("https://play.google.com/store/account/subscriptions") },
@@ -107,6 +114,14 @@ fun SupportUsScreen() {
                 )
                 TextButton(onClick = Membership::restore, enabled = !state.busy && Membership.configured) {
                     Text(stringResource(R.string.restore_purchases))
+                }
+                if (BuildConfig.DEBUG) {
+                    OutlinedButton(
+                        onClick = { navigator.push(CloudSyncRoute) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.cloud_sync_title))
+                    }
                 }
             }
 

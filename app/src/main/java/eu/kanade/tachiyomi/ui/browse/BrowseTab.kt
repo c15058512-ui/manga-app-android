@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.ResultEffect
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.TabbedScreen
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionsViewModel
 import eu.kanade.tachiyomi.ui.browse.extension.extensionsTab
 import eu.kanade.tachiyomi.ui.browse.migration.sources.migrateSourceTab
@@ -25,6 +26,7 @@ import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.domain.extension.model.ContentWarning
 import mihon.feature.ads.ReaderBanner
+import mihon.feature.engine.sourcePacksTab
 import tachiyomi.i18n.MR
 
 @Composable
@@ -41,11 +43,19 @@ fun BrowseTab() {
         loadedExtensions.any { it.contentWarning == ContentWarning.NSFW }
     }
 
-    val tabs = listOf(
-        sourcesTab(),
-        extensionsTab(extensionsViewModel),
-        migrateSourceTab(),
-    )
+    val tabs = if (BuildConfig.APK_EXTENSIONS_ENABLED) {
+        listOf(
+            sourcesTab(),
+            extensionsTab(extensionsViewModel),
+            migrateSourceTab(),
+        )
+    } else {
+        listOf(
+            sourcesTab(),
+            sourcePacksTab(),
+            migrateSourceTab(),
+        )
+    }
 
     val state = rememberPagerState { tabs.size }
 

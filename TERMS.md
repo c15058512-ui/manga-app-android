@@ -1,17 +1,14 @@
-# Terms of Service / Conditions d'utilisation — Manga Reader
+# Terms of Service / Conditions d’utilisation — Satsu
 
 _Last updated: 2026-12-25_
 
 ## English
-
-1. **Neutral reader.** Manga Reader provides software to organize and read content from local files or third-party sources that you choose to enable. You are responsible for ensuring your use complies with applicable copyright and local laws.
-2. **Third-party sources.** Manga Reader does not control, endorse, or guarantee the availability or accuracy of external extension repositories or websites.
-3. **Subscriptions.** Where available, ad-free memberships are billed through Google Play and renew automatically unless cancelled at least 24 hours before the end of the current period in Google Play **Subscriptions**.
-4. **No warranty.** The preview software is provided "as is" under the Apache License 2.0.
+- **Neutral reader software:** Satsu is a reader for local files, self-hosted servers (OPDS/Komga/Kavita), and user-configured sources. You are responsible for ensuring you have the right to access content you open.
+- **Satsu Pro subscriptions:** Billed via Google Play and renewed automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel in Google Play subscriptions settings.
+- **Cloud Sync:** Stores library metadata and reading progress only (not copyrighted images). Keep local backups of irreplaceable data.
+- **Contact:** `support@getsatsu.app` · Web: <https://getsatsu.app/terms.html>
 
 ## Français
-
-1. **Lecteur neutre.** Manga Reader permet de lire vos fichiers locaux et les sources tierces que vous choisissez d'activer. Vous êtes responsable du respect des lois applicables.
-2. **Sources tierces.** L'application ne contrôle ni ne garantit la disponibilité ou le contenu des dépôts ou sites externes.
-3. **Abonnements.** Lorsqu'ils sont activés, les abonnements sans publicité sont facturés via Google Play et renouvelés automatiquement sauf résiliation au moins 24 h avant la fin de la période en cours dans Google Play.
-4. **Licence.** Logiciel fourni en l'état sous licence Apache 2.0.
+- **Lecteur neutre :** Satsu permet de lire vos fichiers locaux, serveurs auto-hébergés et sources configurées par vos soins. Vous êtes responsable des contenus ouverts.
+- **Abonnements Satsu Pro :** Facturés via Google Play avec renouvellement automatique sauf résiliation au moins 24 h avant la fin de la période en cours.
+- **Synchronisation cloud :** Stocke uniquement les métadonnées de bibliothèque et votre progression (pas les images). Conservez des sauvegardes locales.

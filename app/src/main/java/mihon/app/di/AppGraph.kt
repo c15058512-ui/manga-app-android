@@ -43,6 +43,9 @@ import mihon.core.metro.IsDebugBuild
 import mihon.data.cache.ChapterCache
 import mihon.domain.extension.interactor.GetExtensionStoreCountAsFlow
 import mihon.domain.extension.repository.ExtensionStoreRepository
+import mihon.feature.engine.SourcePackStore
+import mihon.feature.sync.CloudSyncManager
+import mihon.feature.sync.SyncPreferences
 import nl.adaptivity.xmlutil.serialization.XML
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.category.interactor.GetCategories
@@ -111,6 +114,9 @@ interface AppGraph : ViewModelGraph {
     val xml: XML
     val networkHelper: NetworkHelper
     val javaScriptEngine: JavaScriptEngine
+    val sourcePackStore: SourcePackStore
+    val syncPreferences: SyncPreferences
+    val cloudSyncManager: CloudSyncManager
 
     val getFavorites: GetFavorites
     val getCategories: GetCategories

@@ -8,11 +8,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import mihon.core.navigation.ExtensionStoresRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.SourcePacksRoute
 import mihon.domain.extension.model.ContentWarning
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.manga.model.ContentRating
@@ -37,14 +40,22 @@ data object SettingsBrowseScreen : SearchableSettings {
 
         val reposCount by getExtensionStoreCountAsFlow().collectAsState(0)
 
-        return listOf(
-            Preference.PreferenceGroup(
-                title = stringResource(MR.strings.label_sources),
-                preferenceItems = listOf(
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = sourcePreferences.hideInLibraryItems,
-                        title = stringResource(MR.strings.pref_hide_in_library_items),
-                    ),
+        val sourceItems = buildList {
+            add(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = sourcePreferences.hideInLibraryItems,
+                    title = stringResource(MR.strings.pref_hide_in_library_items),
+                ),
+            )
+            add(
+                Preference.PreferenceItem.TextPreference(
+                    title = context.getString(R.string.source_packs_title),
+                    subtitle = context.getString(R.string.source_packs_summary),
+                    onClick = { navigator.push(SourcePacksRoute) },
+                ),
+            )
+            if (BuildConfig.APK_EXTENSIONS_ENABLED) {
+                add(
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(MR.strings.extensionStores),
                         subtitle = pluralStringResource(MR.plurals.num_repos, reposCount.toInt(), reposCount),
@@ -52,9 +63,19 @@ data object SettingsBrowseScreen : SearchableSettings {
                             navigator.push(ExtensionStoresRoute)
                         },
                     ),
-                ),
-            ),
+                )
+            }
+        }
+
+        val groups = mutableListOf(
             Preference.PreferenceGroup(
+                title = stringResource(MR.strings.label_sources),
+                preferenceItems = sourceItems,
+            ),
+        )
+
+        if (BuildConfig.APK_EXTENSIONS_ENABLED) {
+            groups += Preference.PreferenceGroup(
                 title = stringResource(MR.strings.pref_category_extensions),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.MultiSelectListPreference(
@@ -120,7 +141,9 @@ data object SettingsBrowseScreen : SearchableSettings {
                     ),
                     Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.content_warnings_info)),
                 ),
-            ),
-        )
+            )
+        }
+
+        return groups
     }
 }

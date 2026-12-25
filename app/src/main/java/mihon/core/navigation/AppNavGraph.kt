@@ -43,9 +43,11 @@ import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.ui.more.OnboardingScreen
 import eu.kanade.tachiyomi.ui.stats.StatsScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
+import mihon.feature.engine.SourcePacksScreen
 import mihon.feature.migration.config.MigrationConfigScreen
 import mihon.feature.migration.list.MigrationListScreen
 import mihon.feature.support.SupportUsScreen
+import mihon.feature.sync.CloudSyncScreen
 import mihon.feature.upcoming.UpcomingScreen
 
 fun EntryProviderScope<NavKey>.appEntries() {
@@ -208,5 +210,11 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<SettingsTrackingScreen> {
         SettingsTrackingScreen.Content()
+    }
+    entry<SourcePacksRoute> {
+        SourcePacksScreen()
+    }
+    entry<CloudSyncRoute> {
+        CloudSyncScreen()
     }
 }

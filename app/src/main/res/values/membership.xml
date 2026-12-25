@@ -1,10 +1,10 @@
 <resources>
     <string name="ad_banner">Advertisement</string>
-    <string name="go_premium">Go Premium</string>
-    <string name="member">Member</string>
-    <string name="premium_benefits">Read without ads</string>
-    <string name="premium_detail">No banners in your library or while browsing. No ads between paged chapters.</string>
-    <string name="premium_active_detail">Your membership is active on this account. Ads are disabled.</string>
+    <string name="go_premium">Satsu Pro</string>
+    <string name="member">Satsu Pro Member</string>
+    <string name="premium_benefits">Cloud Sync &amp; ad-free reading</string>
+    <string name="premium_detail">Sync your library, reading progress, categories, and bookmarks across devices — plus zero ads anywhere in Satsu.</string>
+    <string name="premium_active_detail">Your Satsu Pro membership is active. Ads are disabled and Cloud Sync is unlocked.</string>
     <string name="premium_renews">Current period ends %1$s.</string>
     <string name="manage_subscription">Manage subscription</string>
     <string name="restore_purchases">Restore purchases</string>
@@ -24,4 +24,41 @@
     <string name="privacy_policy">Privacy policy</string>
     <string name="terms_of_service">Terms of service</string>
     <string name="privacy_options">Privacy options</string>
+
+    <!-- Source packs (declarative JS engine) -->
+    <string name="source_packs_title">Source packs</string>
+    <string name="source_packs_summary">Import declarative JSON source packs (HTTPS sandbox, no APK install)</string>
+    <string name="source_packs_empty">No JSON source packs installed yet. Import a .json definition file or paste JSON below.</string>
+    <string name="source_packs_import_file">Import JSON</string>
+    <string name="source_packs_paste">Paste JSON</string>
+    <string name="source_packs_paste_hint">Paste a Satsu/MangaEngine 0.1 JSON source definition</string>
+    <string name="source_packs_remove">Remove</string>
+    <string name="source_packs_imported">Added source pack: %1$s</string>
+    <string name="source_packs_invalid">Invalid source pack: %1$s</string>
+    <string name="source_packs_removed">Removed source pack: %1$s</string>
+
+    <!-- Cloud Sync -->
+    <string name="cloud_sync_title">Cloud Sync</string>
+    <string name="cloud_sync_summary">Sync library, categories, bookmarks, and reading progress</string>
+    <string name="cloud_sync_pro_required">Cloud Sync is included with Satsu Pro.</string>
+    <string name="cloud_sync_open_pro">View Satsu Pro</string>
+    <string name="cloud_sync_server_url">Sync server URL</string>
+    <string name="cloud_sync_token">Session token</string>
+    <string name="cloud_sync_token_hint">Paste your Satsu Sync bearer token</string>
+    <string name="cloud_sync_passphrase">Optional encryption passphrase</string>
+    <string name="cloud_sync_passphrase_hint">AES-256-GCM encrypted on device before upload</string>
+    <string name="cloud_sync_auto">Automatic background sync (every 6 h)</string>
+    <string name="cloud_sync_now">Sync now</string>
+    <string name="cloud_sync_last">Last synced: %1$s (v%2$d)</string>
+    <string name="cloud_sync_never">Not synced yet</string>
+    <string name="cloud_sync_ok">Synced successfully (v%1$d)</string>
+    <string name="cloud_sync_missing_token">Add your sync session token first.</string>
+    <string name="cloud_sync_failed">Sync failed: %1$s</string>
+    <string name="cloud_sync_delete">Delete cloud data</string>
+    <string name="cloud_sync_delete_confirm_title">Delete cloud account &amp; data?</string>
+    <string name="cloud_sync_delete_confirm_body">This permanently removes your synced snapshot and account from the sync server. Your local library stays on this device.</string>
+    <string name="cloud_sync_deleted">Cloud data and account deleted.</string>
+    <string name="common_save">Save</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_delete">Delete</string>
 </resources>

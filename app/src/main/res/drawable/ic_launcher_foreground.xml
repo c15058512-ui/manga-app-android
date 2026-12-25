@@ -1,7 +1,16 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FCFAEE" android:pathData="M26,34 Q41,31 52,40 V76 Q40,68 26,70 Z" />
-    <path android:fillColor="#54E5C8" android:pathData="M56,40 Q67,31 82,34 V70 Q68,68 56,76 Z" />
-    <path android:fillColor="#12273E" android:pathData="M64,36 V56 L69,52 L74,56 V32 Z" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Satsu 3-panel editorial layout -->
+    <path
+        android:fillColor="#FAF8F2"
+        android:pathData="M31,32 h18 a4,4 0 0 1 4,4 v36 a4,4 0 0 1 -4,4 h-18 a4,4 0 0 1 -4,-4 v-36 a4,4 0 0 1 4,-4 z" />
+    <path
+        android:fillColor="#2DD4BF"
+        android:pathData="M61,32 h16 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-16 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
+    <path
+        android:fillColor="#FAF8F2"
+        android:pathData="M61,58 h16 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-16 a4,4 0 0 1 -4,-4 v-10 a4,4 0 0 1 4,-4 z" />
 </vector>

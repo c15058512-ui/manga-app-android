@@ -1,10 +1,10 @@
 <resources>
     <string name="ad_banner">Publicité</string>
-    <string name="go_premium">Passer à Premium</string>
-    <string name="member">Membre</string>
-    <string name="premium_benefits">Lisez sans publicité</string>
-    <string name="premium_detail">Aucune bannière dans la bibliothèque ou pendant la navigation. Aucune publicité entre les chapitres paginés.</string>
-    <string name="premium_active_detail">Votre abonnement est actif sur ce compte. Les publicités sont désactivées.</string>
+    <string name="go_premium">Satsu Pro</string>
+    <string name="member">Membre Satsu Pro</string>
+    <string name="premium_benefits">Synchronisation cloud et sans publicité</string>
+    <string name="premium_detail">Synchronisez votre bibliothèque, vos progrès, catégories et signets entre vos appareils — sans aucune publicité dans Satsu.</string>
+    <string name="premium_active_detail">Votre abonnement Satsu Pro est actif. Les publicités sont désactivées et la synchronisation cloud est débloquée.</string>
     <string name="premium_renews">Période en cours jusqu’au %1$s.</string>
     <string name="manage_subscription">Gérer l’abonnement</string>
     <string name="restore_purchases">Restaurer les achats</string>
@@ -24,4 +24,41 @@
     <string name="privacy_policy">Politique de confidentialité</string>
     <string name="terms_of_service">Conditions d’utilisation</string>
     <string name="privacy_options">Options de confidentialité</string>
+
+    <!-- Packs de sources (moteur JS déclaratif) -->
+    <string name="source_packs_title">Packs de sources</string>
+    <string name="source_packs_summary">Importer des packs JSON déclaratifs (bac à sable HTTPS, sans APK)</string>
+    <string name="source_packs_empty">Aucun pack de sources JSON installé. Importez un fichier .json ou collez du JSON ci-dessous.</string>
+    <string name="source_packs_import_file">Importer JSON</string>
+    <string name="source_packs_paste">Coller JSON</string>
+    <string name="source_packs_paste_hint">Collez une définition de source JSON Satsu/MangaEngine 0.1</string>
+    <string name="source_packs_remove">Supprimer</string>
+    <string name="source_packs_imported">Pack ajouté : %1$s</string>
+    <string name="source_packs_invalid">Pack invalide : %1$s</string>
+    <string name="source_packs_removed">Pack supprimé : %1$s</string>
+
+    <!-- Synchronisation cloud -->
+    <string name="cloud_sync_title">Synchronisation cloud</string>
+    <string name="cloud_sync_summary">Synchroniser bibliothèque, catégories, signets et progression</string>
+    <string name="cloud_sync_pro_required">La synchronisation cloud est incluse dans Satsu Pro.</string>
+    <string name="cloud_sync_open_pro">Voir Satsu Pro</string>
+    <string name="cloud_sync_server_url">URL du serveur de synchro</string>
+    <string name="cloud_sync_token">Jeton de session</string>
+    <string name="cloud_sync_token_hint">Collez votre jeton Bearer Satsu Sync</string>
+    <string name="cloud_sync_passphrase">Phrase de chiffrement optionnelle</string>
+    <string name="cloud_sync_passphrase_hint">Chiffré en AES-256-GCM sur l’appareil avant envoi</string>
+    <string name="cloud_sync_auto">Synchro automatique en arrière-plan (toutes les 6 h)</string>
+    <string name="cloud_sync_now">Synchroniser</string>
+    <string name="cloud_sync_last">Dernière synchro : %1$s (v%2$d)</string>
+    <string name="cloud_sync_never">Jamais synchronisé</string>
+    <string name="cloud_sync_ok">Synchronisation réussie (v%1$d)</string>
+    <string name="cloud_sync_missing_token">Ajoutez d’abord votre jeton de session.</string>
+    <string name="cloud_sync_failed">Échec de la synchro : %1$s</string>
+    <string name="cloud_sync_delete">Supprimer les données cloud</string>
+    <string name="cloud_sync_delete_confirm_title">Supprimer le compte et les données cloud ?</string>
+    <string name="cloud_sync_delete_confirm_body">Cela supprime définitivement votre sauvegarde et votre compte du serveur. Votre bibliothèque locale reste intacte.</string>
+    <string name="cloud_sync_deleted">Données cloud et compte supprimés.</string>
+    <string name="common_save">Enregistrer</string>
+    <string name="common_cancel">Annuler</string>
+    <string name="common_delete">Supprimer</string>
 </resources>

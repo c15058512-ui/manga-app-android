@@ -13,6 +13,7 @@ import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import mihon.core.metro.IsDebugBuild
+import mihon.feature.crash.CrashReporter
 import mihon.telemetry.TelemetryConfig
 import nl.adaptivity.xmlutil.XmlDeclMode
 import nl.adaptivity.xmlutil.core.XmlVersion
@@ -35,6 +36,7 @@ object AppBindings {
             } else {
                 logcat(LogPriority.ERROR, throwable) { "Uncaught exception in the app scope" }
                 TelemetryConfig.recordException(throwable)
+                CrashReporter.captureException(throwable)
             }
         }
         return CoroutineScope(SupervisorJob() + Dispatchers.IO + handler)

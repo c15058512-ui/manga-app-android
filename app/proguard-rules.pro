@@ -91,3 +91,13 @@
     public <init>();
     public void destroy();
 }
+
+# QuickJS JNI bridge interface for declarative JS engine
+-keep class mihon.feature.engine.QuickJsHostBridge { *; }
+-keep interface mihon.feature.engine.QuickJsHostBridge { *; }
+
+# Satsu Cloud Sync kotlinx.serialization models
+-keep,includedescriptorclasses class mihon.feature.sync.**$$serializer { *; }
+-keepclassmembers class mihon.feature.sync.** {
+    *** Companion;
+}

@@ -1,2 +1,15 @@
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@drawable/ic_mihon" android:inset="20%" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#000000"
+        android:pathData="M31,32 h18 a4,4 0 0 1 4,4 v36 a4,4 0 0 1 -4,4 h-18 a4,4 0 0 1 -4,-4 v-36 a4,4 0 0 1 4,-4 z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M61,32 h16 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-16 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M61,58 h16 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-16 a4,4 0 0 1 -4,-4 v-10 a4,4 0 0 1 4,-4 z" />
+</vector>

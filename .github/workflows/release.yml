@@ -23,8 +23,8 @@ jobs:
         id: extract
         run: echo "tag=${GITHUB_REF/refs\/tags\//}" >> $GITHUB_OUTPUT
 
-  build:
-    name: Build Release
+  build_play:
+    name: Build Play Store AAB
     runs-on: 'ubuntu-latest'
     needs: get_tag
 
@@ -49,8 +49,8 @@ jobs:
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
 
-      - name: Build
-        run: ./gradlew assembleRelease -Pdist=github
+      - name: Build Play AAB
+        run: ./gradlew :app:bundlePlayRelease -PdisableAbiSplits=true -Pdist=play
         env:
           SIGNING_STORE_FILE: ${{ runner.temp }}/release.keystore
           SIGNING_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
@@ -60,23 +60,74 @@ jobs:
           BANNER_UNIT: ${{ vars.BANNER_UNIT }}
           INTERSTITIAL_UNIT: ${{ vars.INTERSTITIAL_UNIT }}
           REVENUECAT_KEY: ${{ vars.REVENUECAT_KEY }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          SYNC_BASE_URL: ${{ vars.SYNC_BASE_URL }}
+
+      - name: Rename AAB
+        run: cp app/build/outputs/bundle/playRelease/app-play-release.aab "Satsu-play-${{ needs.get_tag.outputs.tag }}.aab"
+
+      - name: Upload Play AAB
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: satsu-play
+          path: Satsu-play-*.aab
+
+  build_direct:
+    name: Build Direct APKs
+    runs-on: 'ubuntu-latest'
+    needs: get_tag
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version-file: .github/.java-version
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Decode signing keystore
+        if: env.SIGNING_KEY != ''
+        run: echo "$SIGNING_KEY" | base64 -d > "${{ runner.temp }}/release.keystore"
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+
+      - name: Build Direct APKs
+        run: ./gradlew :app:assembleDirectRelease -Pdist=github
+        env:
+          SIGNING_STORE_FILE: ${{ runner.temp }}/release.keystore
+          SIGNING_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID }}
+          BANNER_UNIT: ${{ vars.BANNER_UNIT }}
+          INTERSTITIAL_UNIT: ${{ vars.INTERSTITIAL_UNIT }}
+          REVENUECAT_KEY: ${{ vars.REVENUECAT_KEY }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          SYNC_BASE_URL: ${{ vars.SYNC_BASE_URL }}
 
       - name: Rename APKs
         run: |
           set -euo pipefail
           for abi in universal arm64-v8a armeabi-v7a x86 x86_64; do
-            src=$(ls app/build/outputs/apk/release/app-${abi}-release*.apk | head -n 1)
-            cp "$src" "MangaReader-${abi}-${{ needs.get_tag.outputs.tag }}.apk"
+            src=$(ls app/build/outputs/apk/direct/release/app-direct-${abi}-release*.apk | head -n 1)
+            cp "$src" "Satsu-direct-${abi}-${{ needs.get_tag.outputs.tag }}.apk"
           done
 
-      - name: Upload APK
+      - name: Upload Direct APKs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mangareader
-          path: MangaReader-*.apk
+          name: satsu-direct
+          path: Satsu-direct-*.apk
 
   build_foss:
-    name: Build FOSS
+    name: Build FOSS APK
     runs-on: ubuntu-latest
     needs: get_tag
 
@@ -95,25 +146,25 @@ jobs:
         with:
           cache-disabled: true
 
-      - name: Build
-        run: ./gradlew assembleFoss -Pdist=foss
+      - name: Build FOSS
+        run: ./gradlew :app:assembleDirectFoss -Pdist=foss
 
       - name: Rename APK
         run: |
           set -euo pipefail
-          src=$(ls app/build/outputs/apk/foss/app-universal-foss*.apk | head -n 1)
-          cp "$src" "MangaReader-foss-${{ needs.get_tag.outputs.tag }}.apk"
+          src=$(ls app/build/outputs/apk/direct/foss/app-direct-universal-foss*.apk | head -n 1)
+          cp "$src" "Satsu-foss-${{ needs.get_tag.outputs.tag }}.apk"
 
-      - name: Upload APK
+      - name: Upload FOSS APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mangareader-foss
-          path: MangaReader-foss-*.apk
+          name: satsu-foss
+          path: Satsu-foss-*.apk
 
   release:
     name: Create GitHub Release
     runs-on: ubuntu-latest
-    needs: [get_tag, build, build_foss]
+    needs: [get_tag, build_play, build_direct, build_foss]
 
     steps:
       - name: Download all artifacts
@@ -125,13 +176,14 @@ jobs:
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ needs.get_tag.outputs.tag }}
-          name: Manga Reader ${{ needs.get_tag.outputs.tag }}
+          name: Satsu ${{ needs.get_tag.outputs.tag }}
           body: |
-            Manga Reader ${{ needs.get_tag.outputs.tag }}.
+            Satsu ${{ needs.get_tag.outputs.tag }}.
 
-            - **Standard builds** (`MangaReader-arm64-v8a-...` / `universal`) include optional ads and RevenueCat membership when configured.
-            - **FOSS build** (`MangaReader-foss-...`) excludes advertising and billing SDKs.
-          files: MangaReader-*.apk
+            - **Play Store bundle** (`Satsu-play-...aab`) — clean store build (no APK sideloading, HTTPS JSON source packs, Cloud Sync, UMP ads).
+            - **Direct APKs** (`Satsu-direct-arm64-v8a-...` / `universal`) — includes APK extension support alongside JSON source packs.
+            - **FOSS APK** (`Satsu-foss-...`) — excludes advertising, billing, and Sentry SDKs.
+          files: Satsu-*.aab,Satsu-*.apk
           draft: true
           prerelease: false
           token: ${{ secrets.GITHUB_TOKEN }}

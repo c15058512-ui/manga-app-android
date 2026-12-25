@@ -65,6 +65,7 @@ import mihon.core.metro.AppCoroutineScope
 import mihon.core.metro.GraphProvider
 import mihon.core.migration.Migration
 import mihon.core.migration.Migrator
+import mihon.feature.crash.CrashReporter
 import mihon.feature.membership.Membership
 import mihon.telemetry.TelemetryConfig
 import org.conscrypt.Conscrypt
@@ -136,6 +137,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         graph.inject(this)
 
         TelemetryConfig.init(applicationContext)
+        CrashReporter.init(applicationContext, privacyPreferences.crashlytics.get())
 
         GlobalExceptionHandler.initialize(applicationContext, CrashActivity::class.java)
 
@@ -188,7 +190,10 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         privacyPreferences.crashlytics
             .changes()
-            .onEach(TelemetryConfig::setCrashlyticsEnabled)
+            .onEach { enabled ->
+                TelemetryConfig.setCrashlyticsEnabled(enabled)
+                CrashReporter.setEnabled(this, enabled)
+            }
             .launchIn(scope)
 
         setAppCompatDelegateThemeMode(uiPreferences.themeMode.get())

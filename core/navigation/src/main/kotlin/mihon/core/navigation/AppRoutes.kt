@@ -142,3 +142,9 @@ data object SettingsSearchRoute : NavKey
 data object WorkerInfoRoute : NavKey {
     const val TITLE = "Worker info"
 }
+
+@Serializable
+data object SourcePacksRoute : NavKey
+
+@Serializable
+data object CloudSyncRoute : NavKey
