@@ -88,12 +88,15 @@ class ExtensionInstaller(
                     }
                 }
 
-                // The store's index names the apk, but nothing ties what's served there to the store's key
+                // Verify both package name and signing key match the requested store listing.
                 val packageInfo = ExtensionLoader.getArchivePackageInfo(context, tmpFile)
-                    ?.takeIf { extension.store.signingKey in ExtensionLoader.getSignatures(it).orEmpty() }
+                    ?.takeIf {
+                        it.packageName == extension.pkgName &&
+                            extension.store.signingKey in ExtensionLoader.getSignatures(it).orEmpty()
+                    }
                 if (packageInfo == null) {
                     tmpFile.delete()
-                    throw Exception("Extension isn't signed with the key of ${extension.store.name}")
+                    throw Exception("Extension package or signature mismatch for ${extension.store.name}")
                 }
 
                 ensureActive()

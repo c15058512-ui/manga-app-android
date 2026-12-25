@@ -180,6 +180,7 @@ class BangumiApi(
     companion object {
         private const val CLIENT_ID = "bgm291665acbd06a4c28"
         private const val CLIENT_SECRET = ""
+        val isConfigured: Boolean = CLIENT_SECRET.isNotBlank()
 
         private const val API_URL = "https://api.bgm.tv"
         private const val OAUTH_URL = "https://bgm.tv/oauth/access_token"

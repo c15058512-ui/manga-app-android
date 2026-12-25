@@ -209,6 +209,7 @@ class HikkaApi(
         private const val SCOPE = "readlist,read:user-details"
         private const val CLIENT_REFERENCE = "598ef1f5-b9d2-4e66-8b65-06949d5e14fc"
         private const val CLIENT_SECRET = ""
+        val isConfigured: Boolean = CLIENT_SECRET.isNotBlank()
 
         fun authUrl(): Uri = "$BASE_URL/oauth".toUri().buildUpon()
             .appendQueryParameter("reference", CLIENT_REFERENCE)

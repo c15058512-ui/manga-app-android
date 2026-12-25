@@ -146,7 +146,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         setupNotificationChannels()
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || getProcessName() == packageName) {
+        if (isMainProcess()) {
             Membership.initialize(this)
         }
 
@@ -292,6 +292,15 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         }
 
         return super.getPackageName()
+    }
+
+    private fun isMainProcess(): Boolean {
+        val process = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            getProcessName()
+        } else {
+            runCatching { java.io.File("/proc/self/cmdline").readText().trim('\u0000', ' ', '\n') }.getOrNull()
+        }
+        return process.isNullOrBlank() || process == packageName
     }
 
     private fun setupNotificationChannels() {

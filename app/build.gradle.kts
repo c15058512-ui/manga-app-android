@@ -31,19 +31,50 @@ if (Config.includeTelemetry) {
 
 val keystorePropertiesFile = layout.settingsDirectory.file("keystore.properties").asFile
 
+fun configProp(name: String, envName: String = name, default: String = ""): String =
+    (providers.gradleProperty(name).orNull ?: providers.environmentVariable(envName).orNull ?: default).trim()
+
+val disableAbiSplits = providers.gradleProperty("disableAbiSplits").orNull == "true"
+
 android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
         applicationId = "app.mangareader"
 
-        val extensionIndex = "https://raw.githubusercontent.com/c15058512-ui/manga-repo/repo/index.json"
+        val extensionIndex = configProp(
+            "extensionIndex",
+            "EXTENSION_INDEX",
+            "https://raw.githubusercontent.com/c15058512-ui/manga-repo/repo/index.json",
+        )
+        val extensionSigningKey = configProp(
+            "extensionSigningKey",
+            "EXTENSION_SIGNING_KEY",
+            "9add655a78e96c4ec7a53ef89dccb557cb5d767489fac5e785d671a5a75d4da2",
+        )
+        val privacyPolicyUrl = configProp(
+            "privacyPolicyUrl",
+            "PRIVACY_POLICY_URL",
+            "https://github.com/c15058512-ui/manga-app-android/blob/main/PRIVACY.md",
+        )
+        val termsUrl = configProp(
+            "termsUrl",
+            "TERMS_URL",
+            "https://github.com/c15058512-ui/manga-app-android/blob/main/TERMS.md",
+        )
+        val revenueCatKey = configProp("revenueCatKey", "REVENUECAT_KEY", "")
+        val adMobAppId = configProp("adMobAppId", "ADMOB_APP_ID", "")
+        val bannerUnit = configProp("bannerUnit", "BANNER_UNIT", "")
+        val interstitialUnit = configProp("interstitialUnit", "INTERSTITIAL_UNIT", "")
+
         buildConfigField("String", "EXTENSION_INDEX", "\"$extensionIndex\"")
-        buildConfigField("String", "REVENUECAT_KEY", "\"test_REPLACE_ME\"")
-        // Google's sample application and test units. Never use live inventory in development.
-        manifestPlaceholders["adMobAppId"] = "ca-app-pub-3940256099942544~3347511713"
-        buildConfigField("String", "BANNER_UNIT", "\"ca-app-pub-3940256099942544/6300978111\"")
-        buildConfigField("String", "INTERSTITIAL_UNIT", "\"ca-app-pub-3940256099942544/1033173712\"")
+        buildConfigField("String", "EXTENSION_SIGNING_KEY", "\"$extensionSigningKey\"")
+        buildConfigField("String", "PRIVACY_POLICY_URL", "\"$privacyPolicyUrl\"")
+        buildConfigField("String", "TERMS_URL", "\"$termsUrl\"")
+        buildConfigField("String", "REVENUECAT_KEY", "\"$revenueCatKey\"")
+        manifestPlaceholders["adMobAppId"] = adMobAppId.ifBlank { "ca-app-pub-3940256099942544~3347511713" }
+        buildConfigField("String", "BANNER_UNIT", "\"$bannerUnit\"")
+        buildConfigField("String", "INTERSTITIAL_UNIT", "\"$interstitialUnit\"")
 
         versionCode = 40
         versionName = "0.1.0"
@@ -53,6 +84,15 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    val envStoreFile = providers.environmentVariable("SIGNING_STORE_FILE").orNull
+        ?: providers.environmentVariable("storeFile").orNull
+    val envStorePassword = providers.environmentVariable("SIGNING_STORE_PASSWORD").orNull
+        ?: providers.environmentVariable("storePassword").orNull
+    val envKeyAlias = providers.environmentVariable("SIGNING_KEY_ALIAS").orNull
+        ?: providers.environmentVariable("keyAlias").orNull
+    val envKeyPassword = providers.environmentVariable("SIGNING_KEY_PASSWORD").orNull
+        ?: providers.environmentVariable("keyPassword").orNull
 
     if (keystorePropertiesFile.exists()) {
         val keystoreProperties = FileInputStream(keystorePropertiesFile).use { Properties().apply { load(it) } }
@@ -65,12 +105,39 @@ android {
                 keyPassword = keystoreProperties.getProperty("keyPassword")
             }
         }
+    } else if (!envStoreFile.isNullOrBlank() && !envStorePassword.isNullOrBlank() &&
+        !envKeyAlias.isNullOrBlank() && !envKeyPassword.isNullOrBlank()
+    ) {
+        signingConfigs {
+            create("readerRelease") {
+                storeFile = file(envStoreFile)
+                storePassword = envStorePassword
+                keyAlias = envKeyAlias
+                keyPassword = envKeyPassword
+            }
+        }
     }
 
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".dev"
             isPseudoLocalesEnabled = true
+            // Google's official sample app and test units. Never use live inventory in development.
+            manifestPlaceholders["adMobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+            buildConfigField(
+                "String",
+                "BANNER_UNIT",
+                "\"${configProp("debugBannerUnit", "DEBUG_BANNER_UNIT", "ca-app-pub-3940256099942544/6300978111")}\"",
+            )
+            buildConfigField(
+                "String",
+                "INTERSTITIAL_UNIT",
+                "\"${configProp(
+                    "debugInterstitialUnit",
+                    "DEBUG_INTERSTITIAL_UNIT",
+                    "ca-app-pub-3940256099942544/1033173712",
+                )}\"",
+            )
         }
         val release = getByName("release") {
             isMinifyEnabled = true
@@ -89,6 +156,9 @@ android {
             initWith(release)
 
             applicationIdSuffix = ".foss"
+            buildConfigField("String", "REVENUECAT_KEY", "\"\"")
+            buildConfigField("String", "BANNER_UNIT", "\"\"")
+            buildConfigField("String", "INTERSTITIAL_UNIT", "\"\"")
 
             matchingFallbacks.addAll(commonMatchingFallbacks)
         }
@@ -118,13 +188,22 @@ android {
     }
 
     sourceSets {
+        listOf("debug", "release", "nightly", "benchmark").forEach { name ->
+            getByName(name) {
+                kotlin.directories.add("src/commercial/java")
+                manifest.srcFile("src/commercial/AndroidManifest.xml")
+            }
+        }
+        getByName("foss") {
+            kotlin.directories.add("src/foss/java")
+        }
         getByName("nightly").res.directories.add("src/debug/res")
         getByName("benchmark").res.directories.add("src/debug/res")
     }
 
     splits {
         abi {
-            isEnable = true
+            isEnable = !disableAbiSplits
             isUniversalApk = true
             reset()
             include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
@@ -139,7 +218,9 @@ android {
                 "libconscrypt_jni",
                 "libimagedecoder",
                 "libquickjs",
-                "libsqlite3x",
+                "libsqliteJni",
+                "libwebgpu_c_bundled",
+                "libzstd-kmp",
             )
                 .map { "**/$it.so" }
         }
@@ -201,8 +282,16 @@ baselineProfile {
 }
 
 dependencies {
-    implementation("com.google.android.gms:play-services-ads:24.9.0")
-    implementation("com.revenuecat.purchases:purchases:11.10.1")
+    listOf(
+        "debugImplementation",
+        "releaseImplementation",
+        "nightlyImplementation",
+        "benchmarkImplementation",
+    ).forEach { config ->
+        add(config, libs.google.ads)
+        add(config, libs.google.ump)
+        add(config, libs.revenuecat.purchases)
+    }
 
     baselineProfile(projects.baselineProfile)
 
@@ -437,11 +526,5 @@ androidComponents {
             shortcutsFile.set(projectDir.resolve("src/main/shortcuts.xml"))
         }
         resSource.addGeneratedSourceDirectory(replaceShortcutsPlaceholderTask) { it.outputDir }
-    }
-
-    onVariants(selector().withFlavor("default" to "standard")) {
-        // Only excluding in standard flavor because this breaks
-        // Layout Inspector's Compose tree
-        it.packaging.resources.excludes.add("META-INF/*.version")
     }
 }

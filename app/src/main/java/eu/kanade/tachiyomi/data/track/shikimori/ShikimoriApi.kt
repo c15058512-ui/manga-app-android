@@ -220,6 +220,7 @@ class ShikimoriApi(
 
         private const val CLIENT_ID = "PB9dq8DzI405s7wdtwTdirYqHiyVMh--djnP7lBUqSA"
         private const val CLIENT_SECRET = ""
+        val isConfigured: Boolean = CLIENT_SECRET.isNotBlank()
 
         fun authUrl(): Uri = LOGIN_URL.toUri().buildUpon()
             .appendQueryParameter("client_id", CLIENT_ID)

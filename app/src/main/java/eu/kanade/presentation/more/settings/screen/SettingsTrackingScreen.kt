@@ -48,6 +48,7 @@ import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
 import eu.kanade.tachiyomi.data.track.bangumi.BangumiApi
 import eu.kanade.tachiyomi.data.track.comick.ComickApi
 import eu.kanade.tachiyomi.data.track.hikka.HikkaApi
+import eu.kanade.tachiyomi.data.track.kitsu.KitsuApi
 import eu.kanade.tachiyomi.data.track.mangabaka.MangaBakaApi
 import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeListApi
 import eu.kanade.tachiyomi.data.track.shikimori.ShikimoriApi
@@ -140,54 +141,80 @@ data object SettingsTrackingScreen : SearchableSettings {
             ),
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.services),
-                preferenceItems = listOf(
-                    Preference.PreferenceItem.TrackerPreference(
-                        tracker = trackerManager.mangaBaka,
-                        login = { context.openInBrowser(MangaBakaApi.authUrl(), forceDefaultBrowser = true) },
-                        logout = { dialog = LogoutDialog(trackerManager.mangaBaka) },
-                    ),
-                    Preference.PreferenceItem.TrackerPreference(
-                        tracker = trackerManager.myAnimeList,
-                        login = { context.openInBrowser(MyAnimeListApi.authUrl(), forceDefaultBrowser = true) },
-                        logout = { dialog = LogoutDialog(trackerManager.myAnimeList) },
-                    ),
-                    Preference.PreferenceItem.TrackerPreference(
-                        tracker = trackerManager.aniList,
-                        login = { context.openInBrowser(AnilistApi.authUrl(), forceDefaultBrowser = true) },
-                        logout = { dialog = LogoutDialog(trackerManager.aniList) },
-                    ),
-                    Preference.PreferenceItem.TrackerPreference(
-                        tracker = trackerManager.kitsu,
-                        login = { dialog = LoginDialog(trackerManager.kitsu, MR.strings.email) },
-                        logout = { dialog = LogoutDialog(trackerManager.kitsu) },
-                    ),
-                    Preference.PreferenceItem.TrackerPreference(
-                        tracker = trackerManager.mangaUpdates,
-                        login = { dialog = LoginDialog(trackerManager.mangaUpdates, MR.strings.username) },
-                        logout = { dialog = LogoutDialog(trackerManager.mangaUpdates) },
-                    ),
-                    Preference.PreferenceItem.TrackerPreference(
-                        tracker = trackerManager.shikimori,
-                        login = { context.openInBrowser(ShikimoriApi.authUrl(), forceDefaultBrowser = true) },
-                        logout = { dialog = LogoutDialog(trackerManager.shikimori) },
-                    ),
-                    Preference.PreferenceItem.TrackerPreference(
-                        tracker = trackerManager.bangumi,
-                        login = { context.openInBrowser(BangumiApi.authUrl(), forceDefaultBrowser = true) },
-                        logout = { dialog = LogoutDialog(trackerManager.bangumi) },
-                    ),
-                    Preference.PreferenceItem.TrackerPreference(
-                        tracker = trackerManager.hikka,
-                        login = { context.openInBrowser(HikkaApi.authUrl(), forceDefaultBrowser = true) },
-                        logout = { dialog = LogoutDialog(trackerManager.hikka) },
-                    ),
-                    Preference.PreferenceItem.TrackerPreference(
-                        tracker = trackerManager.comick,
-                        login = { context.openInBrowser(ComickApi.authUrl(), forceDefaultBrowser = true) },
-                        logout = { dialog = LogoutDialog(trackerManager.comick) },
-                    ),
-                    Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.tracking_info)),
-                ),
+                preferenceItems = buildList {
+                    add(
+                        Preference.PreferenceItem.TrackerPreference(
+                            tracker = trackerManager.mangaBaka,
+                            login = { context.openInBrowser(MangaBakaApi.authUrl(), forceDefaultBrowser = true) },
+                            logout = { dialog = LogoutDialog(trackerManager.mangaBaka) },
+                        ),
+                    )
+                    add(
+                        Preference.PreferenceItem.TrackerPreference(
+                            tracker = trackerManager.myAnimeList,
+                            login = { context.openInBrowser(MyAnimeListApi.authUrl(), forceDefaultBrowser = true) },
+                            logout = { dialog = LogoutDialog(trackerManager.myAnimeList) },
+                        ),
+                    )
+                    add(
+                        Preference.PreferenceItem.TrackerPreference(
+                            tracker = trackerManager.aniList,
+                            login = { context.openInBrowser(AnilistApi.authUrl(), forceDefaultBrowser = true) },
+                            logout = { dialog = LogoutDialog(trackerManager.aniList) },
+                        ),
+                    )
+                    if (KitsuApi.isConfigured || trackerManager.kitsu.isLoggedIn) {
+                        add(
+                            Preference.PreferenceItem.TrackerPreference(
+                                tracker = trackerManager.kitsu,
+                                login = { dialog = LoginDialog(trackerManager.kitsu, MR.strings.email) },
+                                logout = { dialog = LogoutDialog(trackerManager.kitsu) },
+                            ),
+                        )
+                    }
+                    add(
+                        Preference.PreferenceItem.TrackerPreference(
+                            tracker = trackerManager.mangaUpdates,
+                            login = { dialog = LoginDialog(trackerManager.mangaUpdates, MR.strings.username) },
+                            logout = { dialog = LogoutDialog(trackerManager.mangaUpdates) },
+                        ),
+                    )
+                    if (ShikimoriApi.isConfigured || trackerManager.shikimori.isLoggedIn) {
+                        add(
+                            Preference.PreferenceItem.TrackerPreference(
+                                tracker = trackerManager.shikimori,
+                                login = { context.openInBrowser(ShikimoriApi.authUrl(), forceDefaultBrowser = true) },
+                                logout = { dialog = LogoutDialog(trackerManager.shikimori) },
+                            ),
+                        )
+                    }
+                    if (BangumiApi.isConfigured || trackerManager.bangumi.isLoggedIn) {
+                        add(
+                            Preference.PreferenceItem.TrackerPreference(
+                                tracker = trackerManager.bangumi,
+                                login = { context.openInBrowser(BangumiApi.authUrl(), forceDefaultBrowser = true) },
+                                logout = { dialog = LogoutDialog(trackerManager.bangumi) },
+                            ),
+                        )
+                    }
+                    if (HikkaApi.isConfigured || trackerManager.hikka.isLoggedIn) {
+                        add(
+                            Preference.PreferenceItem.TrackerPreference(
+                                tracker = trackerManager.hikka,
+                                login = { context.openInBrowser(HikkaApi.authUrl(), forceDefaultBrowser = true) },
+                                logout = { dialog = LogoutDialog(trackerManager.hikka) },
+                            ),
+                        )
+                    }
+                    add(
+                        Preference.PreferenceItem.TrackerPreference(
+                            tracker = trackerManager.comick,
+                            login = { context.openInBrowser(ComickApi.authUrl(), forceDefaultBrowser = true) },
+                            logout = { dialog = LogoutDialog(trackerManager.comick) },
+                        ),
+                    )
+                    add(Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.tracking_info)))
+                },
             ),
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.enhanced_services),

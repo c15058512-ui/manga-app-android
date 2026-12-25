@@ -208,6 +208,7 @@ class ExtensionManager(
      * installed extensions that have an update. Stays silent when the stores can't be reached.
      */
     suspend fun checkForUpdates() {
+        initialized.await()
         val extensions = try {
             updateExtensionStores()
             fetchExtensions()
@@ -216,7 +217,6 @@ class ExtensionManager(
             return
         }
 
-        initialized.await()
         setAvailableExtensions(extensions)
 
         val names = (loadedExtensionMapFlow.value.values + notLoadedExtensionMapFlow.value.values)

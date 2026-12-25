@@ -35,7 +35,10 @@ class WebViewActivity : BaseActivity() {
         }
         super.onCreate(savedInstanceState)
 
-        val route = intent.getStringExtra(ROUTE_KEY)?.let { Json.decodeFromString<WebViewRoute>(it) } ?: return
+        val route = intent.getStringExtra(ROUTE_KEY)?.let { Json.decodeFromString<WebViewRoute>(it) } ?: run {
+            finish()
+            return
+        }
 
         setComposeContent {
             CompositionLocalProvider(LocalAssistUrl provides { assistUrl = it }) {

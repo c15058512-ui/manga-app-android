@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -261,7 +262,7 @@ private fun NavigationSuiteItem(
         icon = {
             Icon(
                 painter = options.icon,
-                contentDescription = options.title,
+                contentDescription = null,
             )
         },
         label = {
@@ -269,6 +270,7 @@ private fun NavigationSuiteItem(
                 text = options.label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = options.title },
             )
         },
         badge = tabBadge(tab),

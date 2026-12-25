@@ -82,7 +82,10 @@ class ExtensionStoreRepositoryImpl(
                         }
                     }
                     .getOrNull()
-                    ?.let { store.indexUrl to it }
+                    ?.let { fetched ->
+                        val protectedStore = protectSigningKey(store, fetched) ?: return@mapNotNull null
+                        store.indexUrl to protectedStore
+                    }
             }
             database.transaction {
                 refreshed.forEach { (indexUrl, store) ->
@@ -176,4 +179,18 @@ class ExtensionStoreRepositoryImpl(
         extensionListUrl = extensionListUrl,
         iconUrl = iconUrl,
     )
+
+    companion object {
+        fun protectSigningKey(existing: ExtensionStore, fetched: ExtensionStore): ExtensionStore? {
+            val hasPinnedKey = existing.signingKey.isNotBlank() && existing.signingKey != "NO_SIGNING_KEY"
+            if (hasPinnedKey && !existing.signingKey.equals(fetched.signingKey, ignoreCase = true)) {
+                // Reject silent remote signing-key rotation and unexpected extensionListUrl redirects.
+                logcat(LogPriority.ERROR) {
+                    "Rejected signingKey rotation for extension store '${existing.name} (${existing.indexUrl})'"
+                }
+                return null
+            }
+            return fetched
+        }
+    }
 }

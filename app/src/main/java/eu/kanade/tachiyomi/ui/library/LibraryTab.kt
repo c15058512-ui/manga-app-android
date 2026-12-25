@@ -133,7 +133,9 @@ fun LibraryTab() {
                     manga.source in safeSources && (manga.contentRating ?: ContentRating.Teen) <= ContentRating.Teen
                 }
             }
-            if (!state.isLoading && !state.selectionMode && safeLibrary) ReaderBanner()
+            ReaderBanner(
+                hasUnsafeListing = state.isLoading || state.selectionMode || !safeLibrary,
+            )
             LibraryBottomActionMenu(
                 visible = state.selectionMode,
                 onChangeCategoryClicked = viewModel::openChangeCategoryDialog,

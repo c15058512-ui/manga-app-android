@@ -2,11 +2,13 @@ package eu.kanade.presentation.more.settings.screen.about
 
 import android.content.Context
 import android.text.format.DateFormat
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,6 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
@@ -21,6 +24,7 @@ import eu.kanade.presentation.more.LogoHeader
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.util.rememberIs24HourSystem
 import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.util.lang.toDateTimestampString
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.toast
@@ -36,6 +40,7 @@ import mihon.core.navigation.LocalBackButtonVisibility
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.NewUpdateRoute
 import mihon.core.navigation.OpenSourceLicensesRoute
+import mihon.feature.ads.AdConsent
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.release.interactor.GetApplicationRelease
 import tachiyomi.i18n.MR
@@ -44,11 +49,15 @@ import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import java.util.Locale
 import kotlin.time.Instant
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 @Composable
 fun AboutScreen() {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val activity = LocalActivity.current
+    val uriHandler = LocalUriHandler.current
+    val privacyOptionsRequired by AdConsent.privacyOptionsRequired.collectAsState()
     val backVisibility = LocalBackButtonVisibility.current
     val navigator = LocalNavigator.current
     var isCheckingUpdates by remember { mutableStateOf(false) }
@@ -130,6 +139,29 @@ fun AboutScreen() {
                 }
             }
 
+            if (privacyOptionsRequired && activity != null) {
+                item {
+                    TextPreferenceWidget(
+                        title = androidStringResource(R.string.privacy_options),
+                        onPreferenceClick = { AdConsent.showPrivacyOptionsForm(activity) },
+                    )
+                }
+            }
+
+            item {
+                TextPreferenceWidget(
+                    title = androidStringResource(R.string.privacy_policy),
+                    onPreferenceClick = { uriHandler.openUri(BuildConfig.PRIVACY_POLICY_URL) },
+                )
+            }
+
+            item {
+                TextPreferenceWidget(
+                    title = androidStringResource(R.string.terms_of_service),
+                    onPreferenceClick = { uriHandler.openUri(BuildConfig.TERMS_URL) },
+                )
+            }
+
             item {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.licenses),
@@ -173,7 +205,11 @@ private suspend fun checkVersion(
 }
 
 fun getVersionName(buildTime: String?): String {
-    val version = BuildConfig.VERSION_NAME
+    val version = when {
+        BuildConfig.DEBUG -> "${BuildConfig.VERSION_NAME}-dev (${BuildConfig.COMMIT_SHA.take(7)})"
+        BuildConfig.BUILD_TYPE == "nightly" -> "${BuildConfig.VERSION_NAME}-nightly (${BuildConfig.COMMIT_SHA.take(7)})"
+        else -> BuildConfig.VERSION_NAME
+    }
     return if (buildTime == null) version else "$version ($buildTime)"
 }
 

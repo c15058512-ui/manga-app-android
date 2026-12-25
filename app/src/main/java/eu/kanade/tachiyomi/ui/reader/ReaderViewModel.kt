@@ -76,6 +76,7 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import mihon.data.cache.ChapterCache
+import mihon.feature.ads.ChapterAds
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
@@ -142,6 +143,8 @@ class ReaderViewModel(
 
     private val mutableState = MutableStateFlow(State())
     val state = mutableState.asStateFlow()
+
+    internal val chapterAds = ChapterAds()
 
     /**
      * Ids of the manga and chapter the reader was launched with, taken from the activity intent.
@@ -323,6 +326,7 @@ class ReaderViewModel(
     }
 
     override fun onCleared() {
+        chapterAds.clear()
         val currentChapters = state.value.viewerChapters
         if (currentChapters != null) {
             currentChapters.unref()

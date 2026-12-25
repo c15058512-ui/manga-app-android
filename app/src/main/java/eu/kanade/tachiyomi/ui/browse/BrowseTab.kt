@@ -2,10 +2,12 @@ package eu.kanade.tachiyomi.ui.browse
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -18,8 +20,10 @@ import eu.kanade.tachiyomi.ui.browse.migration.sources.migrateSourceTab
 import eu.kanade.tachiyomi.ui.browse.source.sourcesTab
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.main.MainActivity
+import mihon.app.di.appGraph
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.domain.extension.model.ContentWarning
 import mihon.feature.ads.ReaderBanner
 import tachiyomi.i18n.MR
 
@@ -31,6 +35,11 @@ fun BrowseTab() {
     // Hoisted for extensions tab's search bar
     val extensionsViewModel = metroViewModel<ExtensionsViewModel>()
     val extensionsSearchQuery by extensionsViewModel.searchQuery.collectAsStateWithLifecycle()
+    val loadedExtensions by context.appGraph.extensionManager.loadedExtensionsFlow
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val hasUnsafeInstalled = remember(loadedExtensions) {
+        loadedExtensions.any { it.contentWarning == ContentWarning.NSFW }
+    }
 
     val tabs = listOf(
         sourcesTab(),
@@ -50,7 +59,10 @@ fun BrowseTab() {
                 onChangeSearchQuery = extensionsViewModel::search,
             )
         }
-        if (state.currentPage != 2) ReaderBanner()
+        ReaderBanner(
+            modifier = Modifier.navigationBarsPadding(),
+            hasUnsafeListing = hasUnsafeInstalled || state.currentPage == 2,
+        )
     }
 
     LaunchedEffect(Unit) {

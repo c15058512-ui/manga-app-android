@@ -126,7 +126,6 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.app.di.AppGraph
 import mihon.core.metro.metroGraph
-import mihon.feature.ads.ChapterAds
 import tachiyomi.core.common.Constants
 import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
@@ -137,8 +136,6 @@ import tachiyomi.presentation.core.util.collectAsState
 import kotlin.time.Duration.Companion.seconds
 
 class ReaderActivity : BaseActivity() {
-
-    private val chapterAds = ChapterAds()
 
     private val graph: AppGraph by lazy { metroGraph() }
 
@@ -850,11 +847,12 @@ class ReaderActivity : BaseActivity() {
      */
     private fun setChapters(viewerChapters: ViewerChapters) {
         isLoadingViewer = false
-        chapterAds.onChapter(
+        viewModel.chapterAds.onChapter(
             this,
             viewModel.manga,
             viewerChapters.currChapter.chapter.id,
             viewerChapters.nextChapter?.chapter?.id,
+            viewModel.getMangaReadingMode(),
         )
         viewer?.setChapters(viewerChapters)
 
