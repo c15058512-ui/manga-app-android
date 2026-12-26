@@ -29,6 +29,30 @@ jobs:
     needs: get_tag
 
     steps:
+      - name: Validate Play release configuration
+        if: vars.ALLOW_INCOMPLETE_RELEASE != 'true'
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID }}
+          BANNER_UNIT: ${{ vars.BANNER_UNIT }}
+          INTERSTITIAL_UNIT: ${{ vars.INTERSTITIAL_UNIT }}
+          REVENUECAT_KEY: ${{ vars.REVENUECAT_KEY }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          SYNC_BASE_URL: ${{ vars.SYNC_BASE_URL }}
+        run: |
+          set -euo pipefail
+          for name in SIGNING_KEY SIGNING_STORE_PASSWORD SIGNING_KEY_ALIAS SIGNING_KEY_PASSWORD \
+            ADMOB_APP_ID BANNER_UNIT INTERSTITIAL_UNIT REVENUECAT_KEY SENTRY_DSN SYNC_BASE_URL; do
+            value="${!name}"
+            if [[ -z "${value//[[:space:]]/}" ]]; then
+              echo "::error::Missing $name"
+              exit 1
+            fi
+          done
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -44,8 +68,10 @@ jobs:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Decode signing keystore
-        if: env.SIGNING_KEY != ''
-        run: echo "$SIGNING_KEY" | base64 -d > "${{ runner.temp }}/release.keystore"
+        run: |
+          if [[ -n "$SIGNING_KEY" ]]; then
+            echo "$SIGNING_KEY" | base64 -d > "${{ runner.temp }}/release.keystore"
+          fi
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
 
@@ -62,6 +88,12 @@ jobs:
           REVENUECAT_KEY: ${{ vars.REVENUECAT_KEY }}
           SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           SYNC_BASE_URL: ${{ vars.SYNC_BASE_URL }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+
+      - name: Verify Play signature
+        run: |
+          set -euo pipefail
+          jarsigner -J-Duser.language=en -verify app/build/outputs/bundle/playRelease/app-play-release.aab | grep -Fx 'jar verified.'
 
       - name: Rename AAB
         run: cp app/build/outputs/bundle/playRelease/app-play-release.aab "Satsu-play-${{ needs.get_tag.outputs.tag }}.aab"
@@ -93,8 +125,10 @@ jobs:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Decode signing keystore
-        if: env.SIGNING_KEY != ''
-        run: echo "$SIGNING_KEY" | base64 -d > "${{ runner.temp }}/release.keystore"
+        run: |
+          if [[ -n "$SIGNING_KEY" ]]; then
+            echo "$SIGNING_KEY" | base64 -d > "${{ runner.temp }}/release.keystore"
+          fi
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
 
@@ -111,6 +145,7 @@ jobs:
           REVENUECAT_KEY: ${{ vars.REVENUECAT_KEY }}
           SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           SYNC_BASE_URL: ${{ vars.SYNC_BASE_URL }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
 
       - name: Rename APKs
         run: |
@@ -146,13 +181,33 @@ jobs:
         with:
           cache-disabled: true
 
+      - name: Decode signing keystore
+        run: |
+          if [[ -n "$SIGNING_KEY" ]]; then
+            echo "$SIGNING_KEY" | base64 -d > "${{ runner.temp }}/release.keystore"
+          fi
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+
       - name: Build FOSS
         run: ./gradlew :app:assembleDirectFoss -Pdist=foss
+        env:
+          SIGNING_STORE_FILE: ${{ runner.temp }}/release.keystore
+          SIGNING_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
       - name: Rename APK
         run: |
           set -euo pipefail
-          src=$(ls app/build/outputs/apk/direct/foss/app-direct-universal-foss*.apk | head -n 1)
+          src=app/build/outputs/apk/direct/foss/app-direct-universal-foss.apk
+          test -f "$src"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          if [[ -n "$signer" ]]; then
+            "$signer" verify "$src"
+          else
+            jarsigner -J-Duser.language=en -verify "$src" | grep -Fx 'jar verified.'
+          fi
           cp "$src" "Satsu-foss-${{ needs.get_tag.outputs.tag }}.apk"
 
       - name: Upload FOSS APK

@@ -17,9 +17,14 @@ class CloudSyncWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        if (!applicationContext.appGraph.syncPreferences.autoSyncEnabled.get()) return Result.success()
         val manager = applicationContext.appGraph.cloudSyncManager
         val res = manager.syncNow()
-        return if (res.ok) Result.success() else Result.retry()
+        return when {
+            res.ok -> Result.success()
+            res.retryable -> Result.retry()
+            else -> Result.failure()
+        }
     }
 
     companion object {

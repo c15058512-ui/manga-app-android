@@ -22,6 +22,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.Headers
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
 import java.text.SimpleDateFormat
@@ -35,6 +37,9 @@ data class InstalledSourcePack(
     val nsfw: Boolean,
     val supportsLatest: Boolean,
     val mihonId: Long?,
+    val origins: List<String>,
+    val originPatterns: List<String>,
+    val imageCookies: String,
     val imageHeaders: Map<String, String>,
     val filters: Map<String, List<String>>,
     val resolvedDefinitionJson: String,
@@ -46,12 +51,16 @@ class DeclarativeSource(
     val pack: InstalledSourcePack,
     private val executor: JsEngineExecutor,
     private val json: Json,
+    private val hostBridge: EngineHostBridge,
 ) : HttpSource() {
+    override val client: OkHttpClient by lazy {
+        hostBridge.createImageClient(pack.origins, pack.originPatterns, pack.imageCookies)
+    }
 
     override val id: Long = pack.mihonId ?: generateId(pack.name, pack.language, 1)
     override val name: String = pack.name
 
-    @Suppress("DEPRECATION")
+    @Deprecated("Use language", ReplaceWith("language"))
     override val lang: String = pack.language
     override val baseUrl: String = pack.baseUrl
     override val supportsLatest: Boolean = pack.supportsLatest
@@ -124,15 +133,19 @@ class DeclarativeSource(
         val targetUrl = absoluteUrl(chapter.url)
         val arr = callEngine("pages", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive(targetUrl)) })
             .jsonArray
-        return arr.mapIndexed { idx, el ->
-            Page(index = idx, url = targetUrl, imageUrl = el.jsonPrimitive.content)
+        return arr.map { el ->
+            Page(url = targetUrl, imageUrl = el.jsonPrimitive.content)
         }
     }
 
-    override fun imageRequest(page: Page): Request {
+    public override fun imageRequest(page: Page): Request {
         val imageUrl = page.imageUrl ?: throw IOException("Missing image URL")
+        if (!EngineHostSecurity.isOriginAllowed(imageUrl, pack.origins, pack.originPatterns)) {
+            throw IOException("Blocked image origin")
+        }
         val builder = Headers.Builder()
         pack.imageHeaders.forEach { (k, v) ->
+            if (k.lowercase(Locale.ROOT) in EngineHostBridge.FORBIDDEN_HEADERS) return@forEach
             builder.set(k, v.replace("{baseUrl}", baseUrl).replace("{url}", page.url.ifBlank { "$baseUrl/" }))
         }
         if (builder["User-Agent"] == null) {
@@ -170,6 +183,13 @@ class DeclarativeSource(
         return env["value"] ?: JsonObject(emptyMap())
     }
 
+    private fun safeCover(raw: String?): String? {
+        val url = raw?.toHttpUrlOrNull() ?: return null
+        return raw.takeIf {
+            EngineHostSecurity.originOf(it) != null && !EngineHostSecurity.isPrivateOrLocalHost(url.host)
+        }
+    }
+
     private fun parseMangasPage(value: JsonElement): MangasPage {
         val obj = value.jsonObject
         val items = obj["items"]?.jsonArray?.mapNotNull { el ->
@@ -179,7 +199,7 @@ class DeclarativeSource(
             SManga.create().apply {
                 this.url = url
                 this.title = title
-                this.thumbnail_url = row["cover"]?.jsonPrimitive?.contentOrNull
+                this.thumbnail_url = safeCover(row["cover"]?.jsonPrimitive?.contentOrNull)
             }
         }.orEmpty()
         val hasNextPage = obj["hasNextPage"]?.jsonPrimitive?.booleanOrNull ?: false
@@ -189,7 +209,7 @@ class DeclarativeSource(
     private fun parseDetails(existing: SManga, obj: JsonObject): SManga {
         return existing.copy().apply {
             obj["title"]?.jsonPrimitive?.contentOrNull?.let { title = it }
-            obj["cover"]?.jsonPrimitive?.contentOrNull?.let { thumbnail_url = it }
+            thumbnail_url = safeCover(obj["cover"]?.jsonPrimitive?.contentOrNull ?: thumbnail_url)
             obj["description"]?.jsonPrimitive?.contentOrNull?.let { description = it }
             obj["author"]?.jsonPrimitive?.contentOrNull?.let { author = it }
             val genresList = obj["genres"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty()
@@ -264,6 +284,10 @@ class DeclarativeSource(
                 ?.let { it as? JsonObject }
                 ?.mapValues { (_, v) -> v.jsonArray.mapNotNull { it.jsonPrimitive.contentOrNull } }
                 .orEmpty()
+            fun strings(key: String) = obj[key]?.jsonArray.orEmpty().mapNotNull { it.jsonPrimitive.contentOrNull }
+            val imageOrigins = if ("imageOrigins" in obj) strings("imageOrigins") else strings("origins")
+            val (wildcards, exact) = imageOrigins.partition { it.startsWith("https://*.") }
+            val baseOrigin = requireNotNull(EngineHostSecurity.originOf(baseUrl))
             return InstalledSourcePack(
                 id = id,
                 name = name,
@@ -272,6 +296,9 @@ class DeclarativeSource(
                 nsfw = nsfw,
                 supportsLatest = supportsLatest,
                 mihonId = mihonId,
+                origins = (exact + baseOrigin).distinct(),
+                originPatterns = (wildcards + strings("originPatterns")).distinct(),
+                imageCookies = (obj["imageCookies"] ?: obj["cookies"])?.jsonPrimitive?.contentOrNull ?: "omit",
                 imageHeaders = imageHeaders,
                 filters = filters,
                 resolvedDefinitionJson = resolvedJson,

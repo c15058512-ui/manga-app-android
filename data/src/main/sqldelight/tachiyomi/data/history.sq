@@ -52,6 +52,20 @@ ON CONFLICT(chapter_id) DO UPDATE SET
     read_at = excluded.read_at,
     read_duration = read_duration + excluded.read_duration;
 
+upsertSynced:
+INSERT INTO history(manga_id, chapter_id, read_at, read_duration)
+SELECT manga_id, id, :readAt, :readDuration
+FROM chapter
+WHERE id = :chapterId
+ON CONFLICT(chapter_id) DO UPDATE SET
+    read_at = CASE
+        WHEN history.read_at IS NULL THEN excluded.read_at
+        WHEN excluded.read_at IS NULL THEN history.read_at
+        WHEN excluded.read_at > history.read_at THEN excluded.read_at
+        ELSE history.read_at
+    END,
+    read_duration = max(history.read_duration, excluded.read_duration);
+
 getReadDuration:
 SELECT coalesce(sum(read_duration), 0)
 FROM history;

@@ -55,13 +55,22 @@ android {
         val privacyPolicyUrl = configProp(
             "privacyPolicyUrl",
             "PRIVACY_POLICY_URL",
-            "https://getsatsu.app/privacy.html",
+            "https://getsatsu.app/privacy",
         )
         val termsUrl = configProp(
             "termsUrl",
             "TERMS_URL",
-            "https://getsatsu.app/terms.html",
+            "https://getsatsu.app/terms",
         )
+        val googleWebClientId = configProp("googleWebClientId", "GOOGLE_WEB_CLIENT_ID", "")
+        val deleteAccountUrl = configProp(
+            "deleteAccountUrl",
+            "DELETE_ACCOUNT_URL",
+            "https://getsatsu.app/delete-account",
+        )
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
+        buildConfigField("String", "DELETE_ACCOUNT_URL", "\"$deleteAccountUrl\"")
+        buildConfigField("boolean", "IS_FOSS", "false")
         val revenueCatKey = configProp("revenueCatKey", "REVENUECAT_KEY", "")
         val adMobAppId = configProp("adMobAppId", "ADMOB_APP_ID", "")
         val bannerUnit = configProp("bannerUnit", "BANNER_UNIT", "")
@@ -176,6 +185,7 @@ android {
             initWith(release)
 
             applicationIdSuffix = ".foss"
+            buildConfigField("boolean", "IS_FOSS", "true")
             buildConfigField("String", "REVENUECAT_KEY", "\"\"")
             buildConfigField("String", "BANNER_UNIT", "\"\"")
             buildConfigField("String", "INTERSTITIAL_UNIT", "\"\"")

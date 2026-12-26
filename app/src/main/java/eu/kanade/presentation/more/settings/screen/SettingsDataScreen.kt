@@ -42,6 +42,7 @@ import eu.kanade.presentation.more.settings.screen.data.StorageInfo
 import eu.kanade.presentation.more.settings.widget.BasePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
 import eu.kanade.presentation.util.relativeTimeSpanString
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateWorker
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreWorker
@@ -74,6 +75,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.TextButton
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 @Serializable
 data object SettingsDataScreen : SearchableSettings {
@@ -105,20 +107,24 @@ data object SettingsDataScreen : SearchableSettings {
 
         val navigator = LocalNavigator.current
 
-        return listOf(
+        return listOfNotNull(
             getStorageLocationPref(storagePreferences = storagePreferences),
             Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_storage_location_info)),
 
-            Preference.PreferenceGroup(
-                title = context.getString(R.string.cloud_sync_title),
-                preferenceItems = listOf(
-                    Preference.PreferenceItem.TextPreference(
-                        title = context.getString(R.string.cloud_sync_title),
-                        subtitle = context.getString(R.string.cloud_sync_summary),
-                        onClick = { navigator.push(CloudSyncRoute) },
+            if (BuildConfig.IS_FOSS) {
+                null
+            } else {
+                Preference.PreferenceGroup(
+                    title = androidStringResource(R.string.cloud_sync_title),
+                    preferenceItems = listOf(
+                        Preference.PreferenceItem.TextPreference(
+                            title = androidStringResource(R.string.cloud_sync_title),
+                            subtitle = androidStringResource(R.string.cloud_sync_summary),
+                            onClick = { navigator.push(CloudSyncRoute) },
+                        ),
                     ),
-                ),
-            ),
+                )
+            },
 
             getBackupAndRestoreGroup(backupPreferences = backupPreferences),
             getDataGroup(),

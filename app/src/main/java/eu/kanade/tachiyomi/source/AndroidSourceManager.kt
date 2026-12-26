@@ -64,7 +64,7 @@ class AndroidSourceManager(
                         }
                     }
                     packSources.forEach { source ->
-                        mutableMap[source.id] = source
+                        if (mutableMap.putIfAbsent(source.id, source) != null) return@forEach
                         registerStubSource(StubSource.from(source))
                     }
                     sourcesMapFlow.value = mutableMap

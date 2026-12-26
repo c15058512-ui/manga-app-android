@@ -17,12 +17,14 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import mihon.core.metro.AppCoroutineScope
+import tachiyomi.source.local.LocalSource
 import java.io.File
 
 @Inject
 @SingleIn(AppScope::class)
 class SourcePackStore(
     private val context: Context,
+    private val hostBridge: EngineHostBridge,
     private val executor: JsEngineExecutor,
     private val json: Json,
     @AppCoroutineScope private val scope: CoroutineScope,
@@ -43,6 +45,7 @@ class SourcePackStore(
         }
     }
 
+    @Synchronized
     fun reload() {
         val files = storageDir.listFiles { f -> f.isFile && f.extension == "json" }.orEmpty()
         val packs = files.sortedBy { it.name }.mapNotNull { file ->
@@ -50,8 +53,11 @@ class SourcePackStore(
                 DeclarativeSource.parsePack(file.readText(Charsets.UTF_8), json)
             }.getOrNull()
         }
-        _packsFlow.value = packs
-        _sourcesFlow.value = packs.map { DeclarativeSource(it, executor, json) }
+        val sources = packs.map { DeclarativeSource(it, executor, json, hostBridge) }
+            .filter { it.id != LocalSource.ID }
+            .distinctBy { it.id }
+        _packsFlow.value = sources.map { it.pack }
+        _sourcesFlow.value = sources
     }
 
     suspend fun importJson(rawJson: String): Result<InstalledSourcePack> = withContext(Dispatchers.IO) {
@@ -72,9 +78,13 @@ class SourcePackStore(
             val host = java.net.URI(pack.baseUrl).host ?: throw IllegalArgumentException("Missing host")
             require(!EngineHostSecurity.isPrivateOrLocalHost(host)) { "Private/local hosts are not allowed" }
 
-            val target = File(storageDir, "${pack.id}.json")
-            target.writeText(resolvedText, Charsets.UTF_8)
-            reload()
+            synchronized(this@SourcePackStore) {
+                reload()
+                val candidate = DeclarativeSource(pack, executor, json, hostBridge)
+                requireSourceIdAvailable(candidate, sourcesFlow.value)
+                File(storageDir, "${pack.id}.json").writeText(resolvedText, Charsets.UTF_8)
+                reload()
+            }
             pack
         }
     }
@@ -90,4 +100,9 @@ class SourcePackStore(
     private companion object {
         val SAFE_ID = Regex("""^[a-z][a-z0-9-]*$""")
     }
+}
+
+internal fun requireSourceIdAvailable(source: DeclarativeSource, installed: List<DeclarativeSource>) {
+    require(source.id != LocalSource.ID) { "Reserved source ID" }
+    require(installed.none { it.id == source.id && it.pack.id != source.pack.id }) { "Duplicate source ID" }
 }

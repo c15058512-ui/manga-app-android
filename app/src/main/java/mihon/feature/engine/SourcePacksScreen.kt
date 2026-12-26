@@ -30,13 +30,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
 import mihon.core.navigation.LocalNavigator
 import tachiyomi.i18n.MR
@@ -70,21 +73,22 @@ fun SourcePacksScreen() {
 @Composable
 private fun SourcePacksContent(contentPadding: PaddingValues) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val store = remember { context.appGraph.sourcePackStore }
     val packs by store.packsFlow.collectAsState()
     var showPasteDialog by remember { mutableStateOf(false) }
     var pasteText by remember { mutableStateOf("") }
 
-    val handleImport = { raw: String ->
+    fun handleImport(raw: String) {
         scope.launch {
             store.importJson(raw)
                 .onSuccess { pack ->
-                    context.toast(context.getString(R.string.source_packs_imported, pack.name))
+                    context.toast(resources.getString(R.string.source_packs_imported, pack.name))
                 }
                 .onFailure { err ->
                     context.toast(
-                        context.getString(R.string.source_packs_invalid, err.message ?: "Error"),
+                        resources.getString(R.string.source_packs_invalid, err.message ?: "Error"),
                     )
                 }
         }
@@ -94,13 +98,26 @@ private fun SourcePacksContent(contentPadding: PaddingValues) {
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                ?: error("Unable to read file")
-        }.onSuccess { handleImport(it) }
-            .onFailure { err ->
-                context.toast(context.getString(R.string.source_packs_invalid, err.message ?: "Read error"))
-            }
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                        val buffer = ByteArray(512 * 1024 + 1)
+                        var size = 0
+                        while (size < buffer.size) {
+                            val count = input.read(buffer, size, buffer.size - size)
+                            if (count < 0) break
+                            size += count
+                        }
+                        require(size < buffer.size) { resources.getString(R.string.source_pack_size) }
+                        buffer.decodeToString(endIndex = size)
+                    }
+                }
+            }.onSuccess { handleImport(it) }
+                .onFailure { err ->
+                    context.toast(resources.getString(R.string.source_packs_invalid, err.message ?: "Read error"))
+                }
+        }
     }
 
     Column(
@@ -167,7 +184,7 @@ private fun SourcePacksContent(contentPadding: PaddingValues) {
                                     scope.launch {
                                         if (store.removePack(pack.id)) {
                                             context.toast(
-                                                context.getString(R.string.source_packs_removed, pack.name),
+                                                resources.getString(R.string.source_packs_removed, pack.name),
                                             )
                                         }
                                     }

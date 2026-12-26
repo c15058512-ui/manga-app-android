@@ -35,16 +35,20 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import eu.kanade.presentation.util.rememberRequestPackageInstallsPermissionState
+import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.util.system.launchRequestPackageInstallsPermission
 import eu.kanade.tachiyomi.util.system.startActivityOrToast
 import eu.kanade.tachiyomi.util.system.telemetryIncluded
 import mihon.app.di.appGraph
+import mihon.feature.crash.CrashReporter
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Check
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.util.secondaryItemAlpha
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 internal class PermissionStep : OnboardingStep {
 
@@ -58,8 +62,6 @@ internal class PermissionStep : OnboardingStep {
         val context = LocalContext.current
         val privacyPreferences = remember { context.appGraph.privacyPreferences }
         val lifecycleOwner = LocalLifecycleOwner.current
-
-        val installGranted = rememberRequestPackageInstallsPermissionState()
 
         DisposableEffect(lifecycleOwner.lifecycle) {
             val observer = object : DefaultLifecycleObserver {
@@ -81,14 +83,16 @@ internal class PermissionStep : OnboardingStep {
         }
 
         Column {
-            PermissionCheckbox(
-                title = stringResource(MR.strings.onboarding_permission_install_apps),
-                subtitle = stringResource(MR.strings.onboarding_permission_install_apps_description),
-                granted = installGranted,
-                onButtonClick = {
-                    context.launchRequestPackageInstallsPermission()
-                },
-            )
+            if (BuildConfig.APK_EXTENSIONS_ENABLED) {
+                PermissionCheckbox(
+                    title = stringResource(MR.strings.onboarding_permission_install_apps),
+                    subtitle = stringResource(MR.strings.onboarding_permission_install_apps_description),
+                    granted = rememberRequestPackageInstallsPermissionState(),
+                    onButtonClick = {
+                        context.launchRequestPackageInstallsPermission()
+                    },
+                )
+            }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val permissionRequester = rememberLauncherForActivityResult(
@@ -105,18 +109,33 @@ internal class PermissionStep : OnboardingStep {
                 )
             }
 
-            PermissionCheckbox(
-                title = stringResource(MR.strings.onboarding_permission_ignore_battery_opts),
-                subtitle = stringResource(MR.strings.onboarding_permission_ignore_battery_opts_description),
-                granted = batteryGranted,
-                onButtonClick = {
-                    @SuppressLint("BatteryLife")
-                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                        data = "package:${context.packageName}".toUri()
-                    }
-                    context.startActivityOrToast(intent, MR.strings.battery_optimization_setting_activity_not_found)
-                },
-            )
+            if (BuildConfig.DISTRIBUTION_FLAVOR != "play") {
+                PermissionCheckbox(
+                    title = stringResource(MR.strings.onboarding_permission_ignore_battery_opts),
+                    subtitle = stringResource(MR.strings.onboarding_permission_ignore_battery_opts_description),
+                    granted = batteryGranted,
+                    onButtonClick = {
+                        @SuppressLint("BatteryLife")
+                        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                            data = "package:${context.packageName}".toUri()
+                        }
+                        context.startActivityOrToast(intent, MR.strings.battery_optimization_setting_activity_not_found)
+                    },
+                )
+            }
+
+            if (BuildConfig.SENTRY_DSN.isNotBlank()) {
+                val reporting by privacyPreferences.sentryCrashReporting.collectAsState()
+                PermissionSwitch(
+                    title = androidStringResource(R.string.pref_crash_reporting_title),
+                    subtitle = androidStringResource(R.string.pref_crash_reporting_summary),
+                    granted = reporting,
+                    onToggleChange = { enabled ->
+                        privacyPreferences.sentryCrashReporting.set(enabled)
+                        CrashReporter.setEnabled(context, enabled)
+                    },
+                )
+            }
 
             if (!telemetryIncluded) return@Column
 

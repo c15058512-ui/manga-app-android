@@ -89,6 +89,10 @@ fun SupportUsScreen() {
                         Text(stringResource(R.string.retry))
                     }
                 }
+                Text(
+                    stringResource(R.string.premium_disclosure),
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 state.packages.forEach { plan ->
                     val label = if (plan.billingPeriod.isNullOrBlank()) {
                         stringResource(R.string.premium_plan, plan.title, plan.formattedPrice)
@@ -108,14 +112,10 @@ fun SupportUsScreen() {
                         Text(label)
                     }
                 }
-                Text(
-                    stringResource(R.string.premium_disclosure),
-                    style = MaterialTheme.typography.bodySmall,
-                )
                 TextButton(onClick = Membership::restore, enabled = !state.busy && Membership.configured) {
                     Text(stringResource(R.string.restore_purchases))
                 }
-                if (BuildConfig.DEBUG) {
+                if (!BuildConfig.IS_FOSS) {
                     OutlinedButton(
                         onClick = { navigator.push(CloudSyncRoute) },
                         modifier = Modifier.fillMaxWidth(),

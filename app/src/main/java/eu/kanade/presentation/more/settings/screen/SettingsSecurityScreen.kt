@@ -7,6 +7,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.core.security.PrivacyPreferences
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
@@ -14,11 +16,13 @@ import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.isAuthenticationSupport
 import eu.kanade.tachiyomi.util.system.telemetryIncluded
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
+import mihon.feature.crash.CrashReporter
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 @Serializable
 data object SettingsSecurityScreen : SearchableSettings {
@@ -34,6 +38,19 @@ data object SettingsSecurityScreen : SearchableSettings {
         val privacyPreferences = remember { context.appGraph.privacyPreferences }
         return buildList(2) {
             add(getSecurityGroup(securityPreferences))
+            if (BuildConfig.SENTRY_DSN.isNotBlank()) {
+                add(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = privacyPreferences.sentryCrashReporting,
+                        title = androidStringResource(R.string.pref_crash_reporting_title),
+                        subtitle = androidStringResource(R.string.pref_crash_reporting_summary),
+                        onValueChanged = { enabled ->
+                            CrashReporter.setEnabled(context, enabled)
+                            true
+                        },
+                    ),
+                )
+            }
             if (!telemetryIncluded) return@buildList
             add(getFirebaseGroup(privacyPreferences))
         }

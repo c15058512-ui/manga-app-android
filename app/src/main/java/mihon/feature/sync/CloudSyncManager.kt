@@ -1,14 +1,25 @@
 package mihon.feature.sync
 
+import android.content.Context
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.network.NetworkHelper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import mihon.feature.membership.Membership
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -16,20 +27,63 @@ import tachiyomi.domain.category.model.NewCategory
 import tachiyomi.domain.category.repository.CategoryRepository
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.chapter.repository.ChapterRepository
-import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.repository.MangaRepository
+import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import kotlin.time.Instant
+
+internal val syncJson = Json {
+    encodeDefaults = true
+    ignoreUnknownKeys = true
+    explicitNulls = false
+}
+
+@Serializable
+private data class Session(val token: String, val userId: String, val expiresAt: Long)
+
+internal class SyncHttpError(val code: Int) : Exception("HTTP $code")
+
+internal fun retryable(error: Throwable) = error is IOException ||
+    (error is SyncHttpError && (error.code == 429 || error.code in 500..599))
+
+internal fun validatedServer(raw: String): String {
+    val value = raw.trim().trimEnd('/')
+    val url = requireNotNull(value.toHttpUrlOrNull())
+    require(
+        value.startsWith("https://", ignoreCase = true) && url.isHttps &&
+            url.username.isEmpty() && url.password.isEmpty() && url.query == null && url.fragment == null,
+    )
+    return url.toString().trimEnd('/')
+}
+
+internal fun deletionRequest(server: String, token: String): Request {
+    require(token.isNotBlank())
+    return Request.Builder().url("${validatedServer(server)}/v1/sync/account")
+        .header("Authorization", "Bearer $token").delete().build()
+}
+
+internal fun verifyDeletion(code: Int, body: String) {
+    if (code != 200) throw SyncHttpError(code)
+    require(syncJson.parseToJsonElement(body).jsonObject["deleted"] == JsonPrimitive(true))
+}
+
+internal fun parseSnapshot(value: String): SatsuSyncSnapshot {
+    val snapshot = syncJson.decodeFromString<SatsuSyncSnapshot>(value)
+    require(snapshot.schema == SYNC_SCHEMA_VERSION)
+    return snapshot
+}
 
 @Inject
 @SingleIn(AppScope::class)
 class CloudSyncManager(
     private val syncPreferences: SyncPreferences,
     private val networkHelper: NetworkHelper,
-    private val json: Json,
+    private val context: Context,
+    internal val secrets: SyncSecretStore,
     private val mangaRepository: MangaRepository,
     private val chapterRepository: ChapterRepository,
     private val categoryRepository: CategoryRepository,
@@ -40,120 +94,140 @@ class CloudSyncManager(
     val isEligible: Boolean
         get() = Membership.state.value.member == true || BuildConfig.DEBUG
 
-    suspend fun syncNow(): SyncResult = withContext(Dispatchers.IO) {
-        if (!isEligible) {
-            return@withContext SyncResult(ok = false, message = "Satsu Pro required")
-        }
-        val baseUrl = syncPreferences.serverUrl.get().trim().trimEnd('/')
-        val token = syncPreferences.bearerToken.get().trim()
-        if (baseUrl.isEmpty() || !baseUrl.startsWith("https://")) {
-            return@withContext SyncResult(ok = false, message = "Sync URL must use HTTPS")
-        }
-        if (token.isEmpty()) {
-            return@withContext SyncResult(ok = false, message = "Missing session token")
-        }
-        val passphrase = syncPreferences.passphrase.get()
+    private val mutex = Mutex()
+    private val ledgerFile get() = File(context.filesDir, "satsu-sync-state/ledger.json")
+    private val client by lazy {
+        networkHelper.client.newBuilder()
+            .followRedirects(false)
+            .cookieJar(okhttp3.CookieJar.NO_COOKIES)
+            .cache(null)
+            .apply {
+                interceptors().clear()
+                networkInterceptors().clear()
+            }
+            .build()
+    }
 
-        runCatching {
-            val remote = fetchRemoteState(baseUrl, token)
-            val remoteSnapshot = decodeSnapshot(remote, passphrase)
-            val localSnapshot = exportLocalSnapshot()
-            val merged = SyncMerger.merge(localSnapshot, remoteSnapshot)
-            applySnapshotLocally(merged)
+    private fun accountKey(server: String, token: String): String {
+        val user = secrets.accountUserId.ifBlank { "manual:$token" }
+        return MessageDigest.getInstance("SHA-256").digest("$server\u0000$user".toByteArray()).toHexString()
+    }
 
-            val encodedPayload = encodeSnapshot(merged, passphrase)
-            val putBody = SyncPutRequest(
-                baseVersion = remote.version,
+    private suspend fun <T> serialized(action: suspend () -> T): Result<T> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            try {
+                Result.success(action())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    suspend fun syncNow(): SyncResult = serialized {
+        check(isEligible)
+        val server = validatedServer(syncPreferences.serverUrl.get())
+        val token = secrets.bearerToken.trim()
+        require(token.isNotBlank())
+        val phrase = secrets.passphrase
+        check(!secrets.hasPassphrase || phrase.isNotBlank())
+        val ledger = SyncLedger.load(ledgerFile, accountKey(server, token))
+        val request = Request.Builder().url("$server/v1/sync/state").header("Authorization", "Bearer $token")
+        val remote = client.newCall(request.get().build()).execute().use {
+            if (!it.isSuccessful) throw SyncHttpError(it.code)
+            syncJson.decodeFromString<SyncRemoteState>(it.body.string())
+        }
+        var merged = SyncMerger.merge(exportLocalSnapshot(ledger), decodeSnapshot(remote, phrase))
+        var version = remote.version
+        for (attempt in 0..1) {
+            val body = SyncPutRequest(
+                baseVersion = version,
                 deviceId = syncPreferences.deviceId(),
-                platform = "android",
-                encrypted = passphrase.isNotBlank(),
-                payload = encodedPayload,
+                encrypted = phrase.isNotBlank(),
+                payload = encodeSnapshot(merged, phrase),
             )
-            val response = putRemoteState(baseUrl, token, putBody, passphrase, merged)
+            val encoded = syncJson.encodeToString(SyncPutRequest.serializer(), body)
+            val put = request.put(encoded.toRequestBody(jsonMediaType))
+            val response = client.newCall(put.build()).execute().use { res ->
+                if (res.code == 409 && attempt == 0) {
+                    val conflict = syncJson.decodeFromString<SyncConflictResponse>(res.body.string())
+                    val latest = requireNotNull(conflict.server)
+                    version = latest.version
+                    merged = SyncMerger.merge(merged, decodeSnapshot(latest, phrase))
+                    null
+                } else {
+                    if (!res.isSuccessful) throw SyncHttpError(res.code)
+                    syncJson.decodeFromString<SyncPutResponse>(res.body.string())
+                }
+            } ?: continue
+            check(response.ok)
+            val pending = applySnapshotLocally(merged)
+            SyncLedger(ledger.accountKey, merged.library.associateBy(SyncMerger::mangaKey), pending).save(ledgerFile)
             syncPreferences.lastSyncTime.set(System.currentTimeMillis())
             syncPreferences.lastSyncVersion.set(response.version)
-            SyncResult(ok = true, version = response.version)
-        }.getOrElse { err ->
-            SyncResult(ok = false, message = err.message ?: "Sync failed")
+            return@serialized SyncResult(ok = true, version = response.version)
         }
+        throw SyncHttpError(409)
+    }.getOrElse { error ->
+        val message = when {
+            error is SyncHttpError && error.code in listOf(401, 403) -> R.string.cloud_sync_reauth
+            retryable(error) -> R.string.cloud_sync_transient
+            else -> R.string.cloud_sync_check_settings
+        }
+        SyncResult(ok = false, message = context.getString(message), retryable = retryable(error))
     }
 
-    suspend fun deleteCloudAccount(): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
-            val baseUrl = syncPreferences.serverUrl.get().trim().trimEnd('/')
-            val token = syncPreferences.bearerToken.get().trim()
-            if (baseUrl.startsWith("https://") && token.isNotEmpty()) {
-                val req = Request.Builder()
-                    .url("$baseUrl/v1/sync/account")
-                    .header("Authorization", "Bearer $token")
-                    .delete()
-                    .build()
-                networkHelper.client.newCall(req).execute().use { res ->
-                    if (!res.isSuccessful && res.code != 404) {
-                        throw IOException("HTTP ${res.code}")
-                    }
-                }
+    suspend fun deleteCloudAccount(): Result<Unit> = serialized {
+        val req = deletionRequest(syncPreferences.serverUrl.get(), secrets.bearerToken.trim())
+        client.newCall(req).execute().use { verifyDeletion(it.code, it.body.string()) }
+        clearLocal()
+    }
+
+    suspend fun signOutLocally(): Result<Unit> = serialized { clearLocal() }
+
+    private fun clearLocal() {
+        syncPreferences.autoSyncEnabled.set(false)
+        syncPreferences.lastSyncTime.set(0L)
+        syncPreferences.lastSyncVersion.set(0)
+        secrets.clear()
+        Membership.logOut()
+        SyncLedger.clear(ledgerFile)
+    }
+
+    suspend fun saveManualSession(server: String, token: String): Result<Unit> = serialized {
+        val url = validatedServer(server)
+        require(token.isNotBlank())
+        clearLocal()
+        syncPreferences.serverUrl.set(url)
+        secrets.saveSession(token.trim(), "", 0)
+    }
+
+    suspend fun savePassphrase(value: String) = serialized {
+        require(value.isEmpty() || value.isNotBlank())
+        secrets.savePassphrase(value)
+    }
+
+    suspend fun exchangeIdentityToken(provider: String, idToken: String, purpose: String = "sync"): Result<Unit> =
+        serialized {
+            require(idToken.isNotBlank() && purpose in listOf("sync", "delete"))
+            val server = validatedServer(syncPreferences.serverUrl.get())
+            val body = buildJsonObject {
+                put("provider", provider)
+                put("idToken", idToken.trim())
+                put("purpose", purpose)
             }
-            syncPreferences.bearerToken.set("")
-            syncPreferences.autoSyncEnabled.set(false)
-            syncPreferences.lastSyncTime.set(0L)
-            syncPreferences.lastSyncVersion.set(0)
-        }
-    }
-
-    private fun fetchRemoteState(baseUrl: String, token: String): SyncRemoteState {
-        val req = Request.Builder()
-            .url("$baseUrl/v1/sync/state")
-            .header("Authorization", "Bearer $token")
-            .get()
-            .build()
-        return networkHelper.client.newCall(req).execute().use { res ->
-            if (!res.isSuccessful) throw IOException("GET state failed (HTTP ${res.code})")
-            json.decodeFromString<SyncRemoteState>(res.body.string())
-        }
-    }
-
-    private suspend fun putRemoteState(
-        baseUrl: String,
-        token: String,
-        initial: SyncPutRequest,
-        passphrase: String,
-        localMerged: SatsuSyncSnapshot,
-    ): SyncPutResponse {
-        val req = Request.Builder()
-            .url("$baseUrl/v1/sync/state")
-            .header("Authorization", "Bearer $token")
-            .put(json.encodeToString(SyncPutRequest.serializer(), initial).toRequestBody(jsonMediaType))
-            .build()
-        return networkHelper.client.newCall(req).execute().use { res ->
-            when {
-                res.isSuccessful -> json.decodeFromString<SyncPutResponse>(res.body.string())
-                res.code == 409 -> {
-                    val conflict = json.decodeFromString<SyncConflictResponse>(res.body.string())
-                    val server = conflict.server ?: throw IOException("Conflict without server state")
-                    val serverSnap = decodeSnapshot(server, passphrase)
-                    val reMerged = SyncMerger.merge(localMerged, serverSnap)
-                    applySnapshotLocally(reMerged)
-                    val retryReqBody = initial.copy(
-                        baseVersion = server.version,
-                        payload = encodeSnapshot(reMerged, passphrase),
-                    )
-                    val retryReq = Request.Builder()
-                        .url("$baseUrl/v1/sync/state")
-                        .header("Authorization", "Bearer $token")
-                        .put(
-                            json.encodeToString(SyncPutRequest.serializer(), retryReqBody).toRequestBody(jsonMediaType),
-                        )
-                        .build()
-                    networkHelper.client.newCall(retryReq).execute().use { retryRes ->
-                        if (!retryRes.isSuccessful) throw IOException("Retry PUT failed (HTTP ${retryRes.code})")
-                        json.decodeFromString<SyncPutResponse>(retryRes.body.string())
-                    }
-                }
-                else -> throw IOException("PUT state failed (HTTP ${res.code})")
+            val req = Request.Builder().url("$server/v1/auth/verify")
+                .post(body.toString().toRequestBody(jsonMediaType)).build()
+            val session = client.newCall(req).execute().use {
+                if (it.code != 200) throw SyncHttpError(it.code)
+                syncJson.decodeFromString<Session>(it.body.string())
             }
+            require(session.token.isNotBlank() && session.userId.isNotBlank() && session.expiresAt > 0L)
+            if (secrets.accountUserId != session.userId) clearLocal()
+            secrets.saveSession(session.token, session.userId, session.expiresAt)
+            if (purpose == "sync") Membership.logIn(session.userId)
         }
-    }
 
     private fun decodeSnapshot(remote: SyncRemoteState, passphrase: String): SatsuSyncSnapshot? {
         val payload = remote.payload ?: return null
@@ -163,15 +237,15 @@ class CloudSyncManager(
         } else {
             payload
         }
-        return json.decodeFromString<SatsuSyncSnapshot>(plaintext)
+        return parseSnapshot(plaintext)
     }
 
     private fun encodeSnapshot(snapshot: SatsuSyncSnapshot, passphrase: String): String {
-        val plaintext = json.encodeToString(SatsuSyncSnapshot.serializer(), snapshot)
+        val plaintext = syncJson.encodeToString(SatsuSyncSnapshot.serializer(), snapshot)
         return if (passphrase.isNotBlank()) SyncCrypto.encrypt(plaintext, passphrase) else plaintext
     }
 
-    private suspend fun exportLocalSnapshot(): SatsuSyncSnapshot {
+    private suspend fun exportLocalSnapshot(ledger: SyncLedger): SatsuSyncSnapshot {
         val categories = categoryRepository.getAll()
         val favorites = mangaRepository.getFavorites()
         val favIds = favorites.map { it.id }
@@ -186,9 +260,14 @@ class CloudSyncManager(
             }
 
         val syncedLibrary = favorites.map { manga ->
+            val key = "${manga.source}::${manga.url.trim()}"
+            val tracked = ledger.library[key]?.chapters.orEmpty().mapTo(hashSetOf()) { it.url }
             val historyMap = historyByManga[manga.id].orEmpty().associateBy { it.chapterId }
             val chapters = chaptersByManga[manga.id].orEmpty()
-                .filter { ch -> ch.read || ch.bookmark || ch.lastPageRead > 0 || historyMap.containsKey(ch.id) }
+                .filter { ch ->
+                    ch.url.trim() in tracked || ch.read || ch.bookmark ||
+                        ch.lastPageRead > 0 || historyMap.containsKey(ch.id)
+                }
                 .map { ch ->
                     val hist = historyMap[ch.id]
                     SyncedChapter(
@@ -213,15 +292,17 @@ class CloudSyncManager(
                 chapters = chapters,
             )
         }
+        val now = System.currentTimeMillis()
         return SatsuSyncSnapshot(
             schema = SYNC_SCHEMA_VERSION,
-            updatedAt = System.currentTimeMillis(),
+            updatedAt = now,
             categories = syncedCategories,
-            library = syncedLibrary,
+            library = ledger.export(syncedLibrary, now),
         )
     }
 
-    private suspend fun applySnapshotLocally(snapshot: SatsuSyncSnapshot) {
+    private suspend fun applySnapshotLocally(snapshot: SatsuSyncSnapshot): Map<String, List<SyncedChapter>> {
+        val pending = mutableMapOf<String, List<SyncedChapter>>()
         val existingCats = categoryRepository.getAll()
             .filter { !it.isSystemCategory }
             .associateBy { SyncMerger.normalizeCategory(it.name) }
@@ -241,12 +322,17 @@ class CloudSyncManager(
             val sourceId = item.sourceId.toLongOrNull() ?: continue
             val existing = mangaRepository.getMangaByUrlAndSourceId(item.url, sourceId)
             val mangaId = if (existing != null) {
-                if (item.favorite && !existing.favorite) {
-                    mangaRepository.update(
+                if (item.favorite != existing.favorite) {
+                    val changed = mangaRepository.update(
                         MangaUpdate(existing.id) {
-                            favoriteAt = Instant.fromEpochMilliseconds(item.updatedAt.coerceAtLeast(1L))
+                            favoriteAt = if (item.favorite) {
+                                Instant.fromEpochMilliseconds(item.updatedAt.coerceAtLeast(1L))
+                            } else {
+                                null
+                            }
                         },
                     )
+                    check(changed)
                 }
                 existing.id
             } else if (item.favorite) {
@@ -262,41 +348,57 @@ class CloudSyncManager(
                 continue
             }
 
-            if (item.categories.isNotEmpty()) {
-                val catIds = item.categories.mapNotNull { existingCats[SyncMerger.normalizeCategory(it)]?.id }
-                if (catIds.isNotEmpty()) {
-                    mangaRepository.setMangaCategories(mangaId, catIds)
-                }
-            }
+            val catIds = item.categories.mapNotNull { existingCats[SyncMerger.normalizeCategory(it)]?.id }.distinct()
+            mangaRepository.setMangaCategories(mangaId, catIds)
+            val missing = applyChapters(mangaId, item.chapters)
+            if (missing.isNotEmpty()) pending[SyncMerger.mangaKey(item)] = missing
+        }
+        return pending
+    }
 
-            val chapterUpdates = mutableListOf<ChapterUpdate>()
-            for (ch in item.chapters) {
-                val localCh = chapterRepository.getChapterByUrlAndMangaId(ch.url, mangaId) ?: continue
-                val mergedRead = localCh.read || ch.read
-                val mergedBookmark = localCh.bookmark || ch.bookmark
-                val mergedPage = maxOf(localCh.lastPageRead, ch.lastPageRead)
-                if (mergedRead != localCh.read || mergedBookmark != localCh.bookmark ||
-                    mergedPage != localCh.lastPageRead
-                ) {
-                    chapterUpdates += ChapterUpdate(localCh.id) {
-                        read = mergedRead
-                        bookmark = mergedBookmark
-                        lastPageRead = mergedPage
-                    }
-                }
-                if (ch.lastReadAt > 0L) {
-                    historyRepository.upsertHistory(
-                        HistoryUpdate(
-                            chapterId = localCh.id,
-                            readAt = Instant.fromEpochMilliseconds(ch.lastReadAt),
-                            sessionReadDuration = ch.readDurationMs,
-                        ),
-                    )
+    suspend fun applyPendingChapters(manga: Manga) {
+        serialized {
+            if (!ledgerFile.exists()) return@serialized
+            val token = secrets.bearerToken
+            if (token.isBlank()) return@serialized
+            val server = validatedServer(syncPreferences.serverUrl.get())
+            val ledger = SyncLedger.load(ledgerFile, accountKey(server, token))
+            val key = "${manga.source}::${manga.url.trim()}"
+            val pending = ledger.pendingChapters[key] ?: return@serialized
+            val missing = applyChapters(manga.id, pending)
+            if (missing.size != pending.size) {
+                val remaining = ledger.pendingChapters.toMutableMap()
+                if (missing.isEmpty()) remaining.remove(key) else remaining[key] = missing
+                ledger.copy(pendingChapters = remaining).save(ledgerFile)
+            }
+        }.getOrElse { return }
+    }
+
+    private suspend fun applyChapters(mangaId: Long, chapters: List<SyncedChapter>): List<SyncedChapter> {
+        val missing = mutableListOf<SyncedChapter>()
+        val updates = mutableListOf<ChapterUpdate>()
+        for (ch in chapters) {
+            val local = chapterRepository.getChapterByUrlAndMangaId(ch.url, mangaId)
+            if (local == null) {
+                missing += ch
+                continue
+            }
+            if (local.read != ch.read || local.bookmark != ch.bookmark || local.lastPageRead != ch.lastPageRead) {
+                updates += ChapterUpdate(local.id) {
+                    read = ch.read
+                    bookmark = ch.bookmark
+                    lastPageRead = ch.lastPageRead
                 }
             }
-            if (chapterUpdates.isNotEmpty()) {
-                chapterRepository.updateAll(chapterUpdates)
+            if (ch.lastReadAt > 0L) {
+                historyRepository.upsertSyncedHistory(
+                    local.id,
+                    Instant.fromEpochMilliseconds(ch.lastReadAt),
+                    ch.readDurationMs,
+                )
             }
         }
+        if (updates.isNotEmpty()) chapterRepository.updateAll(updates)
+        return missing
     }
 }

@@ -96,7 +96,7 @@
 -keep class mihon.feature.engine.QuickJsHostBridge { *; }
 -keep interface mihon.feature.engine.QuickJsHostBridge { *; }
 
-# Satsu Cloud Sync kotlinx.serialization models
+# Includes the account ledger and authentication response alongside Cloud Sync snapshots.
 -keep,includedescriptorclasses class mihon.feature.sync.**$$serializer { *; }
 -keepclassmembers class mihon.feature.sync.** {
     *** Companion;

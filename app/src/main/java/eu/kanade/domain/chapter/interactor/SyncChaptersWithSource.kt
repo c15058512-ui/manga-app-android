@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import mihon.feature.sync.CloudSyncManager
 import tachiyomi.data.chapter.ChapterSanitizer
 import tachiyomi.domain.chapter.interactor.ShouldUpdateDbChapter
 import tachiyomi.domain.chapter.model.Chapter
@@ -32,6 +33,7 @@ import kotlin.time.Instant
 
 @Inject
 class SyncChaptersWithSource(
+    private val cloudSyncManager: Lazy<CloudSyncManager>,
     private val downloadManager: DownloadManager,
     private val downloadProvider: DownloadProvider,
     private val chapterRepository: ChapterRepository,
@@ -240,6 +242,8 @@ class SyncChaptersWithSource(
             added = toAdd,
             updated = updatedChapters,
         )
+
+        if (added.isNotEmpty()) cloudSyncManager.value.applyPendingChapters(manga)
 
         val excludedScanlators = getExcludedScanlators.await(manga.id).toHashSet()
         fun Chapter.isExcluded() = scanlators.isNotEmpty() && scanlators.all { it in excludedScanlators }

@@ -46,6 +46,7 @@ import mihon.domain.extension.repository.ExtensionStoreRepository
 import mihon.feature.engine.SourcePackStore
 import mihon.feature.sync.CloudSyncManager
 import mihon.feature.sync.SyncPreferences
+import mihon.feature.sync.SyncSecretStore
 import nl.adaptivity.xmlutil.serialization.XML
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.category.interactor.GetCategories
@@ -116,6 +117,7 @@ interface AppGraph : ViewModelGraph {
     val javaScriptEngine: JavaScriptEngine
     val sourcePackStore: SourcePackStore
     val syncPreferences: SyncPreferences
+    val syncSecretStore: SyncSecretStore
     val cloudSyncManager: CloudSyncManager
 
     val getFavorites: GetFavorites

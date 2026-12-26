@@ -87,4 +87,47 @@ class SyncMergerTest {
         assertEquals(60_000L, op.chapters[0].readDurationMs)
         assertEquals(7, op.chapters[1].lastPageRead)
     }
+
+    @Test
+    fun equalTimestampsCommuteAfterNormalization() {
+        val a = SyncedManga(" 1 ", " /series ", " A ", favorite = false, updatedAt = 90, categories = listOf(" Z "))
+        val b = a.copy(title = "B", favorite = true, categories = listOf("A"))
+        val left = SatsuSyncSnapshot(
+            categories = listOf(SyncedCategory(" art ", 2), SyncedCategory("Art", 2, 4)),
+            library = listOf(a.copy(chapters = listOf(SyncedChapter(" c ", "First", read = true)))),
+        )
+        val right = SatsuSyncSnapshot(
+            categories = listOf(SyncedCategory("Art", 2, 1)),
+            library = listOf(b.copy(chapters = listOf(SyncedChapter("c", "Second", bookmark = true)))),
+        )
+        val result = SyncMerger.merge(left, right)
+        assertEquals(result, SyncMerger.merge(right, left))
+        assertEquals(listOf(SyncedCategory("Art", 2, 1)), result.categories)
+        val manga = result.library.single()
+        assertTrue(manga.favorite)
+        assertEquals("B", manga.title)
+        assertEquals(listOf("Z"), manga.categories)
+        assertEquals(SyncedChapter("c", "Second", read = true, bookmark = true), manga.chapters.single())
+    }
+
+    @Test
+    fun newerTombstoneAndIndependentResetsWin() {
+        val read =
+            SyncedChapter("c", read = true, bookmark = true, lastPageRead = 7, lastReadAt = 55, stateUpdatedAt = 30)
+        val old = SyncedManga("1", "m", updatedAt = 50, categories = listOf("A"), chapters = listOf(read))
+        val removed = old.copy(favorite = false, updatedAt = 70, categoriesUpdatedAt = 50)
+        val reset = old.copy(
+            categories = emptyList(),
+            categoriesUpdatedAt = 80,
+            chapters = listOf(SyncedChapter("c", stateUpdatedAt = 60)),
+        )
+        val a = SatsuSyncSnapshot(library = listOf(removed))
+        val b = SatsuSyncSnapshot(library = listOf(reset))
+        val result = SyncMerger.merge(a, b)
+        assertEquals(result, SyncMerger.merge(b, a))
+        val merged = result.library.single()
+        assertTrue(!merged.favorite && merged.categories.isEmpty())
+        assertEquals(80L, merged.categoriesUpdatedAt)
+        assertEquals(SyncedChapter("c", lastReadAt = 55, stateUpdatedAt = 60), merged.chapters.single())
+    }
 }

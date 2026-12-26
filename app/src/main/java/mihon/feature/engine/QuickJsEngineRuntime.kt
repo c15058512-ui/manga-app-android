@@ -7,9 +7,10 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 
 interface QuickJsHostBridge {
@@ -30,7 +31,13 @@ class QuickJsEngineExecutor(
     private val json: Json,
 ) : JsEngineExecutor {
 
-    private val mutex = Mutex()
+    private val permits = Semaphore(permits = 4)
+
+    private suspend fun execute(block: (QuickJs) -> String): String = withTimeout(45_000L) {
+        permits.withPermit {
+            withContext(Dispatchers.IO) { createEngine().use(block) }
+        }
+    }
 
     private val bundleScript: String by lazy {
         context.assets.open("satsu-engine.iife.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -38,27 +45,32 @@ class QuickJsEngineExecutor(
 
     private fun createEngine(): QuickJs {
         val js = QuickJs.create()
-        js.set("__satsuHost", QuickJsHostBridge::class.java, hostBridge)
-        js.evaluate(bundleScript, "satsu-engine.iife.js")
-        js.evaluate(
-            """
+        try {
+            js.set("__satsuHost", QuickJsHostBridge::class.java, hostBridge)
+            js.evaluate(bundleScript, "satsu-engine.iife.js")
+            js.evaluate(
+                """
             globalThis.__satsuRequestAdapter = {
               requestSync: function(req) {
                 var raw = __satsuHost.requestSync(JSON.stringify(req));
-                return JSON.parse(raw);
+                var result = JSON.parse(raw);
+                if (result.errorKind) throw {kind: result.errorKind, message: result.message};
+                return result;
               }
             };
-            """.trimIndent(),
-            "satsu-adapter.js",
-        )
-        return js
+                """.trimIndent(),
+                "satsu-adapter.js",
+            )
+            return js
+        } catch (error: Throwable) {
+            js.close()
+            throw error
+        }
     }
 
-    override suspend fun validateAndResolve(rawJson: String): String = withContext(Dispatchers.IO) {
-        mutex.withLock {
-            createEngine().use { js ->
-                val escaped = json.encodeToString(kotlinx.serialization.serializer<String>(), rawJson)
-                val script = """
+    override suspend fun validateAndResolve(rawJson: String): String = execute { js ->
+        val escaped = json.encodeToString(kotlinx.serialization.serializer<String>(), rawJson)
+        val script = """
                     (function() {
                       try {
                         var raw = JSON.parse($escaped);
@@ -72,20 +84,16 @@ class QuickJsEngineExecutor(
                         });
                       }
                     })();
-                """.trimIndent()
-                js.evaluate(script, "validate.js") as String
-            }
-        }
+        """.trimIndent()
+        js.evaluate(script, "validate.js") as String
     }
 
     override suspend fun invoke(definitionJson: String, method: String, argsJson: String): String =
-        withContext(Dispatchers.IO) {
-            mutex.withLock {
-                createEngine().use { js ->
-                    val defLit = json.encodeToString(kotlinx.serialization.serializer<String>(), definitionJson)
-                    val methodLit = json.encodeToString(kotlinx.serialization.serializer<String>(), method)
-                    val argsLit = json.encodeToString(kotlinx.serialization.serializer<String>(), argsJson)
-                    val script = """
+        execute { js ->
+            val defLit = json.encodeToString(kotlinx.serialization.serializer<String>(), definitionJson)
+            val methodLit = json.encodeToString(kotlinx.serialization.serializer<String>(), method)
+            val argsLit = json.encodeToString(kotlinx.serialization.serializer<String>(), argsJson)
+            val script = """
                         (function() {
                           try {
                             var def = JSON.parse($defLit);
@@ -104,9 +112,7 @@ class QuickJsEngineExecutor(
                             });
                           }
                         })();
-                    """.trimIndent()
-                    js.evaluate(script, "invoke.js") as String
-                }
-            }
+            """.trimIndent()
+            js.evaluate(script, "invoke.js") as String
         }
 }

@@ -39,6 +39,16 @@ object Membership {
         refresh()
     }
 
+    fun logIn(appUserId: String) {
+        val purchases = client ?: return
+        runCatching { purchases.logIn(appUserId) }.getOrElse { refresh() }
+    }
+
+    fun logOut() {
+        val purchases = client ?: return
+        runCatching { if (!purchases.isAnonymous) purchases.logOut() }.getOrElse { refresh() }
+    }
+
     fun refresh() {
         client?.getCustomerInfoWith(
             onError = { current.update(MembershipTransitions::refreshFailed) },

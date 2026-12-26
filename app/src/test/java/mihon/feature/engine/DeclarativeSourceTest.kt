@@ -3,6 +3,7 @@ package mihon.feature.engine
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
+import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -54,7 +55,7 @@ class DeclarativeSourceTest {
         }
 
         val pack = DeclarativeSource.parsePack(sampleDef, json)
-        val source = DeclarativeSource(pack, fakeExecutor, json)
+        val source = DeclarativeSource(pack, fakeExecutor, json, mockk())
         assertEquals(123456789L, source.id)
         assertEquals(1, source.getFilterList().size)
 
@@ -91,8 +92,9 @@ class DeclarativeSourceTest {
                     """{"ok":false,"error":{"kind":"challenge","message":"HTTP 403","status":403}}"""
             },
             json,
+            mockk(),
         )
-        val err = assertThrows<EngineException> { challengeSource.getPopularManga(1) }
+        val err = assertThrows<EngineException> { val _ = challengeSource.getPopularManga(1) }
         assertEquals("challenge", err.kind)
         assertEquals(403, err.status)
         assertTrue(err.message!!.contains("WebView"))

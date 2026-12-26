@@ -56,6 +56,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import logcat.AndroidLogcatLogger
 import logcat.LogPriority
 import logcat.LogcatLogger
@@ -137,7 +138,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         graph.inject(this)
 
         TelemetryConfig.init(applicationContext)
-        CrashReporter.init(applicationContext, privacyPreferences.crashlytics.get())
+        CrashReporter.init(applicationContext, privacyPreferences.sentryCrashReporting.get())
 
         GlobalExceptionHandler.initialize(applicationContext, CrashActivity::class.java)
 
@@ -149,6 +150,10 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         setupNotificationChannels()
 
         if (isMainProcess()) {
+            scope.launch(Dispatchers.IO) {
+                val store = graph.syncSecretStore
+                if (store.bearerToken.isBlank()) graph.syncPreferences.autoSyncEnabled.set(false)
+            }
             Membership.initialize(this)
         }
 
@@ -190,10 +195,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         privacyPreferences.crashlytics
             .changes()
-            .onEach { enabled ->
-                TelemetryConfig.setCrashlyticsEnabled(enabled)
-                CrashReporter.setEnabled(this, enabled)
-            }
+            .onEach(TelemetryConfig::setCrashlyticsEnabled)
             .launchIn(scope)
 
         setAppCompatDelegateThemeMode(uiPreferences.themeMode.get())

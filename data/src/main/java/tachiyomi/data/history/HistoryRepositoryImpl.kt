@@ -16,6 +16,7 @@ import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.history.repository.HistoryRepository
+import kotlin.time.Instant
 
 @Inject
 @SingleIn(AppScope::class)
@@ -85,6 +86,10 @@ class HistoryRepositoryImpl(
 
     override suspend fun deleteResetHistory() {
         database.historyQueries.removeResettedHistory()
+    }
+
+    override suspend fun upsertSyncedHistory(chapterId: Long, readAt: Instant, totalReadDuration: Long) {
+        database.historyQueries.upsertSynced(readAt = readAt, readDuration = totalReadDuration, chapterId = chapterId)
     }
 
     override suspend fun upsertHistory(historyUpdate: HistoryUpdate) {

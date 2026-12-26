@@ -13,16 +13,23 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.CookieJar
+import okhttp3.Dns
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
+import java.net.UnknownHostException
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 private const val MAX_REDIRECTS = 5
 private const val MAX_RESPONSE_BYTES = 6 * 1024 * 1024 // 6 MiB
@@ -36,22 +43,8 @@ object EngineHostSecurity {
         ) {
             return true
         }
-        // Check literal IPv4 / IPv6
-        val ipv4 = host.split('.').mapNotNull { it.toIntOrNull() }
-        if (ipv4.size == 4 && host.matches(Regex("""^\d{1,3}(\.\d{1,3}){3}$"""))) {
-            val (a, b) = ipv4
-            if (a == 0 || a == 10 || a == 127) return true
-            if (a == 100 && b in 64..127) return true // CGNAT
-            if (a == 169 && b == 254) return true // link-local / cloud metadata
-            if (a == 172 && b in 16..31) return true
-            if (a == 192 && b == 168) return true
-            if (a >= 224) return true
-            return false
-        }
-        if (host.contains(':')) {
-            if (host == "::" || host == "::1") return true
-            if (host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80")) return true
-            if (host.startsWith("::ffff:")) return isPrivateOrLocalHost(host.removePrefix("::ffff:"))
+        if (host.contains(':') || host.all { it.isDigit() || it == '.' }) {
+            return runCatching { isPrivateAddress(InetAddress.getByName(host)) }.getOrDefault(true)
         }
         return false
     }
@@ -88,7 +81,7 @@ object EngineHostSecurity {
 
     fun originOf(rawUrl: String): String? {
         val parsed = rawUrl.toHttpUrlOrNull() ?: return null
-        if (!parsed.isHttps) return null
+        if (!parsed.isHttps || parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) return null
         val portPart = if (parsed.port == 443) "" else ":${parsed.port}"
         val host = if (parsed.host.contains(':')) "[${parsed.host}]" else parsed.host
         return "https://$host$portPart"
@@ -96,14 +89,75 @@ object EngineHostSecurity {
 
     fun isOriginAllowed(rawUrl: String, exactOrigins: List<String>, wildcardPatterns: List<String>): Boolean {
         val origin = originOf(rawUrl) ?: return false
-        if (exactOrigins.any { it.equals(origin, ignoreCase = true) }) return true
+        val url = rawUrl.toHttpUrlOrNull() ?: return false
+        if (isPrivateOrLocalHost(url.host) || url.host.split('.').any { it.isEmpty() }) return false
+        val exact = exactOrigins.any {
+            it.equals(origin, ignoreCase = true) || (url.port == 443 && it.equals("$origin:443", ignoreCase = true))
+        }
+        if (exact) return true
         return wildcardPatterns.any { pattern ->
             if (!pattern.startsWith("https://*.")) return@any false
-            val suffix = pattern.removePrefix("https://*").lowercase(Locale.ROOT)
-            val low = origin.lowercase(Locale.ROOT)
-            low.startsWith("https://") && low.endsWith(suffix) && !low.contains("@")
+            val suffix = pattern.removePrefix("https://*.").lowercase(Locale.ROOT)
+            val domain = suffix.substringBefore(':')
+            val labels = domain.split('.')
+            val port = if (':' in suffix) suffix.substringAfter(':').toIntOrNull() else 443
+            labels.size >= 2 && labels.none { it.isEmpty() } && url.port == port &&
+                url.host.endsWith(".$domain") && url.host.length > domain.length + 1
         }
     }
+
+    private val forwarded = setOf("accept", "accept-language", "referer", "user-agent")
+
+    fun redirectHeaders(headers: Headers, from: String, to: String): Headers {
+        if (originOf(from) == originOf(to)) return headers
+        val builder = Headers.Builder()
+        for ((key, value) in headers) {
+            if (key.lowercase(Locale.ROOT) in forwarded) builder.add(key, value)
+        }
+        return builder.build()
+    }
+}
+
+internal class SafePublicDns(private val delegate: Dns) : Dns {
+    override fun lookup(hostname: String): List<InetAddress> {
+        val addresses = delegate.lookup(hostname)
+        if (addresses.isEmpty() || addresses.any(EngineHostSecurity::isPrivateAddress)) {
+            throw UnknownHostException("Blocked private address")
+        }
+        return addresses
+    }
+}
+
+private class OriginInterceptor(
+    private val origins: List<String>,
+    private val patterns: List<String>,
+) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        var request = chain.request()
+        for (hop in 0..MAX_REDIRECTS) {
+            val current = request.url.toString()
+            if (!EngineHostSecurity.isOriginAllowed(current, origins, patterns)) throw IOException("Blocked origin")
+            val response = chain.proceed(request)
+            if (!response.isRedirect) return response
+            response.use {
+                val location = it.header("Location") ?: throw IOException("Missing redirect location")
+                val next = request.url.resolve(location) ?: throw IOException("Invalid redirect")
+                val builder = request.newBuilder().url(next)
+                    .headers(EngineHostSecurity.redirectHeaders(request.headers, current, next.toString()))
+                if (it.code in 301..303 && request.method == "POST") builder.get()
+                request = builder.build()
+            }
+        }
+        throw IOException("Too many redirects")
+    }
+}
+
+internal fun retryAfterSeconds(header: String, now: Long = System.currentTimeMillis()): Long? {
+    header.trim().toLongOrNull()?.let { return it.coerceAtLeast(0L) }
+    return runCatching {
+        val time = ZonedDateTime.parse(header, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
+        ((time - now + 999) / 1000).coerceAtLeast(0L)
+    }.getOrNull()
 }
 
 @Inject
@@ -115,17 +169,25 @@ class EngineHostBridge(
 
     private val sessionClient: OkHttpClient by lazy {
         networkHelper.client.newBuilder()
+            // The general client can launch a WebView outside the pack's origin policy.
+            .apply {
+                interceptors().clear()
+                networkInterceptors().clear()
+            }
+            .dns(SafePublicDns(networkHelper.client.dns))
+            .callTimeout(20, TimeUnit.SECONDS)
             .followRedirects(false)
             .followSslRedirects(false)
             .build()
     }
 
     private val cookielessClient: OkHttpClient by lazy {
-        networkHelper.client.newBuilder()
-            .cookieJar(CookieJar.NO_COOKIES)
-            .followRedirects(false)
-            .followSslRedirects(false)
-            .build()
+        sessionClient.newBuilder().cookieJar(CookieJar.NO_COOKIES).build()
+    }
+
+    fun createImageClient(origins: List<String>, originPatterns: List<String>, cookiesMode: String): OkHttpClient {
+        val client = if (cookiesMode == "session") sessionClient else cookielessClient
+        return client.newBuilder().addInterceptor(OriginInterceptor(origins, originPatterns)).build()
     }
 
     override fun requestSync(requestJson: String): String {
@@ -154,97 +216,58 @@ class EngineHostBridge(
                 headerBuilder.set("User-Agent", networkHelper.defaultUserAgentProvider())
             }
 
-            val client = if (cookiesMode == "session") sessionClient else cookielessClient
-            var currentUrl = initialUrl
-            var currentMethod = method
-            val visited = mutableSetOf<String>()
+            val client = createImageClient(origins, originPatterns, cookiesMode)
+            val request = Request.Builder()
+                .url(initialUrl)
+                .headers(headerBuilder.build())
+                .method(method, if (method == "POST") ByteArray(0).toRequestBody() else null)
+                .build()
 
-            for (hop in 0..MAX_REDIRECTS) {
-                val parsed = currentUrl.toHttpUrlOrNull()
-                    ?: throw IOException("Invalid URL: $currentUrl")
-                if (!parsed.isHttps) throw IOException("Only HTTPS requests are allowed")
-                if (!EngineHostSecurity.isOriginAllowed(currentUrl, origins, originPatterns)) {
-                    throw IOException("Unapproved origin: ${EngineHostSecurity.originOf(currentUrl)}")
-                }
-                if (EngineHostSecurity.isPrivateOrLocalHost(parsed.host)) {
-                    throw IOException("Blocked private/local host: ${parsed.host}")
-                }
-                val resolved = InetAddress.getAllByName(parsed.host)
-                if (resolved.any { EngineHostSecurity.isPrivateAddress(it) }) {
-                    throw IOException("Blocked DNS resolution to private address: ${parsed.host}")
-                }
-                if (!visited.add(currentUrl)) throw IOException("Redirect loop detected")
-
-                val request = Request.Builder()
-                    .url(parsed)
-                    .headers(headerBuilder.build())
-                    .method(
-                        currentMethod,
-                        if (currentMethod == "POST") ByteArray(0).toRequestBody() else null,
-                    )
-                    .build()
-
-                client.newCall(request).execute().use { response ->
-                    val code = response.code
-                    if (code in setOf(301, 302, 303, 307, 308)) {
-                        val location = response.header("Location")
-                            ?: throw IOException("Redirect without Location header")
-                        val nextUrl = parsed.resolve(location)?.toString()
-                            ?: throw IOException("Invalid redirect target: $location")
-                        if (!EngineHostSecurity.isOriginAllowed(nextUrl, origins, originPatterns)) {
-                            throw IOException("Unapproved redirect origin: ${EngineHostSecurity.originOf(nextUrl)}")
-                        }
-                        currentUrl = nextUrl
-                        if (code in setOf(301, 302, 303) && currentMethod == "POST") {
-                            currentMethod = "GET"
-                        }
-                        if (hop == MAX_REDIRECTS) throw IOException("Too many redirects")
-                        return@use
+            client.newCall(request).execute().use { response ->
+                val bodyStream = response.body.byteStream()
+                val buf = ByteArray(8192)
+                val out = java.io.ByteArrayOutputStream()
+                var total = 0
+                while (true) {
+                    val n = bodyStream.read(buf)
+                    if (n <= 0) break
+                    total += n
+                    if (total > MAX_RESPONSE_BYTES) {
+                        throw IOException("Response exceeds 6 MiB limit")
                     }
-
-                    val bodyStream = response.body.byteStream()
-                    val buf = ByteArray(8192)
-                    val out = java.io.ByteArrayOutputStream()
-                    var total = 0
-                    while (true) {
-                        val n = bodyStream.read(buf)
-                        if (n <= 0) break
-                        total += n
-                        if (total > MAX_RESPONSE_BYTES) {
-                            throw IOException("Response exceeds 6 MiB limit")
-                        }
-                        out.write(buf, 0, n)
-                    }
-                    val contentType = response.header("Content-Type").orEmpty()
-                    val retryAfter = response.header("Retry-After")?.toLongOrNull()
-                    val bodyText = if (contentType.startsWith("image/", ignoreCase = true)) {
-                        ""
-                    } else {
-                        out.toString(Charsets.UTF_8.name())
-                    }
-                    return buildJsonObject {
-                        put("status", code)
-                        put("url", currentUrl)
-                        put("contentType", contentType)
-                        put("body", bodyText)
-                        put("bytes", total)
-                        if (retryAfter != null) put("retryAfter", retryAfter)
-                    }.toString()
+                    out.write(buf, 0, n)
                 }
+                val contentType = response.header("Content-Type").orEmpty()
+                    .substringBefore(';').trim().lowercase(Locale.ROOT)
+                val retryAfter = response.header("Retry-After")?.let { retryAfterSeconds(it) }
+                val bodyText = if (contentType.startsWith("image/", ignoreCase = true)) {
+                    ""
+                } else {
+                    out.toString((response.body.contentType()?.charset() ?: Charsets.UTF_8).name())
+                }
+                buildJsonObject {
+                    put("status", response.code)
+                    put("url", response.request.url.toString())
+                    put("contentType", contentType)
+                    put("body", bodyText)
+                    put("bytes", total)
+                    if (retryAfter != null) put("retryAfter", retryAfter)
+                }.toString()
             }
-            throw IOException("Too many redirects")
         } catch (e: Exception) {
             buildJsonObject {
                 put("status", 0)
                 put("url", "")
                 put("contentType", "text/plain")
-                put("body", e.message ?: "Network error")
+                put("body", "")
+                put("errorKind", "http")
+                put("message", e.message ?: "Network error")
                 put("bytes", 0)
             }.toString()
         }
     }
 
-    private companion object {
+    internal companion object {
         val FORBIDDEN_HEADERS = setOf(
             "host",
             "cookie",

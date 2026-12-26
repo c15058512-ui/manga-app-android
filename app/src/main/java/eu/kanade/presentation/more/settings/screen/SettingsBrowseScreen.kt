@@ -22,6 +22,7 @@ import tachiyomi.domain.manga.model.ContentRating
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 @Serializable
 data object SettingsBrowseScreen : SearchableSettings {
@@ -49,8 +50,8 @@ data object SettingsBrowseScreen : SearchableSettings {
             )
             add(
                 Preference.PreferenceItem.TextPreference(
-                    title = context.getString(R.string.source_packs_title),
-                    subtitle = context.getString(R.string.source_packs_summary),
+                    title = androidStringResource(R.string.source_packs_title),
+                    subtitle = androidStringResource(R.string.source_packs_summary),
                     onClick = { navigator.push(SourcePacksRoute) },
                 ),
             )

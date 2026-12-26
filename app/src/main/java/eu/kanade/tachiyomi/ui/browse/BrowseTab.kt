@@ -39,8 +39,10 @@ fun BrowseTab() {
     val extensionsSearchQuery by extensionsViewModel.searchQuery.collectAsStateWithLifecycle()
     val loadedExtensions by context.appGraph.extensionManager.loadedExtensionsFlow
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    val hasUnsafeInstalled = remember(loadedExtensions) {
-        loadedExtensions.any { it.contentWarning == ContentWarning.NSFW }
+    val packs by context.appGraph.sourcePackStore.packsFlow.collectAsStateWithLifecycle()
+    val hasUnsafeInstalled = remember(loadedExtensions, packs) {
+        packs.any { it.nsfw } ||
+            loadedExtensions.any { it.contentWarning == ContentWarning.NSFW }
     }
 
     val tabs = if (BuildConfig.APK_EXTENSIONS_ENABLED) {

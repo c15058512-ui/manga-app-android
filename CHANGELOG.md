@@ -1,5 +1,11 @@
 # Changelog
 
+## Satsu 0.2.0
+
+- Cloud Sync now remembers removals, unread chapters and cleared bookmarks across devices.
+- Manage cloud deletion even after your subscription ends. Choose whether to share crash reports on each device.
+- Backups exclude sync settings and credentials. Source packs have stricter image and redirect checks.
+
 ## Manga Reader 0.1.0 preview
 
 - Swipe up to scroll through pages and chapters. Long strip is the new default. Your saved reading modes stay the same, and you can switch modes in Reader settings.

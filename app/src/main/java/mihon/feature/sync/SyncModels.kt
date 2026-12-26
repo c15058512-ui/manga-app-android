@@ -20,6 +20,7 @@ data class SyncedChapter(
     val lastPageRead: Int = 0,
     val lastReadAt: Long = 0L,
     val readDurationMs: Long = 0L,
+    val stateUpdatedAt: Long = 0L,
 )
 
 @Serializable
@@ -32,6 +33,7 @@ data class SyncedManga(
     val updatedAt: Long = 0L,
     val categories: List<String> = emptyList(),
     val chapters: List<SyncedChapter> = emptyList(),
+    val categoriesUpdatedAt: Long = 0L,
 )
 
 @Serializable
@@ -78,4 +80,5 @@ data class SyncResult(
     val ok: Boolean,
     val version: Int = 0,
     val message: String? = null,
+    val retryable: Boolean = false,
 )

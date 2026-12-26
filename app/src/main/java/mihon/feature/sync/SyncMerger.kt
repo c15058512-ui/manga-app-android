@@ -1,8 +1,6 @@
 package mihon.feature.sync
 
 import java.util.Locale
-import kotlin.math.max
-import kotlin.math.min
 
 /**
  * Pure deterministic CRDT-style merger for satsu-sync/v1 snapshots.
@@ -13,81 +11,74 @@ object SyncMerger {
 
     fun mangaKey(item: SyncedManga): String = "${item.sourceId.trim()}::${item.url.trim()}"
 
+    internal fun categoryNames(names: List<String>) =
+        names.map { it.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
+
     fun merge(local: SatsuSyncSnapshot, remote: SatsuSyncSnapshot?): SatsuSyncSnapshot {
-        if (remote == null) return local
+        val categories = (local.categories + remote?.categories.orEmpty())
+            .map { it.copy(name = it.name.trim()) }
+            .filter { it.name.isNotEmpty() }
+            .groupBy { normalizeCategory(it.name) }
+            .values.map { it.minWith(compareBy(SyncedCategory::order, SyncedCategory::name, SyncedCategory::flags)) }
+            .sortedWith(compareBy({ it.order }, { normalizeCategory(it.name) }, { it.name }))
 
-        val categories = linkedMapOf<String, SyncedCategory>()
-        (local.categories + remote.categories).forEach { cat ->
-            val key = normalizeCategory(cat.name)
-            if (key.isEmpty()) return@forEach
-            val prev = categories[key]
-            categories[key] = if (prev == null) {
-                cat.copy(name = cat.name.trim())
-            } else {
-                SyncedCategory(
-                    name = prev.name,
-                    order = min(prev.order, cat.order),
-                    flags = if (prev.order <= cat.order) prev.flags else cat.flags,
+        val library = (local.library + remote?.library.orEmpty())
+            .filter { it.sourceId.isNotBlank() && it.url.isNotBlank() }
+            .map { item ->
+                item.copy(
+                    sourceId = item.sourceId.trim(),
+                    url = item.url.trim(),
+                    title = item.title.trim(),
+                    coverUrl = item.coverUrl?.takeIf { it.isNotEmpty() },
+                    categories = categoryNames(item.categories),
+                    categoriesUpdatedAt = item.categoriesUpdatedAt.takeIf { it > 0 } ?: item.updatedAt,
                 )
             }
-        }
-        val mergedCategories = categories.values.sortedWith(compareBy({ it.order }, { it.name }))
-
-        val mangaMap = linkedMapOf<String, SyncedManga>()
-        local.library.forEach { mangaMap[mangaKey(it)] = it }
-        remote.library.forEach { item ->
-            val key = mangaKey(item)
-            val prev = mangaMap[key]
-            if (prev == null) {
-                mangaMap[key] = item
-            } else {
-                val winner = if (item.updatedAt > prev.updatedAt) item else prev
-                val loser = if (winner === item) prev else item
-                mangaMap[key] = SyncedManga(
-                    sourceId = winner.sourceId.trim(),
-                    url = winner.url.trim(),
-                    title = winner.title.ifBlank { loser.title },
-                    coverUrl = winner.coverUrl ?: loser.coverUrl,
-                    favorite = winner.favorite,
-                    updatedAt = max(prev.updatedAt, item.updatedAt),
-                    categories = winner.categories.map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
-                    chapters = mergeChapters(prev.chapters, item.chapters),
+            .groupBy(::mangaKey).toSortedMap().values.map { items ->
+                val metadata = items.maxWith(
+                    compareBy(
+                        { it.updatedAt },
+                        { it.favorite },
+                        { it.title },
+                        { it.coverUrl.orEmpty() },
+                        { it.sourceId },
+                    ),
+                )
+                val assignment = items.maxWith(
+                    compareBy({ it.categoriesUpdatedAt }, { it.categories.joinToString("\u0000") }),
+                )
+                metadata.copy(
+                    categories = assignment.categories,
+                    categoriesUpdatedAt = assignment.categoriesUpdatedAt,
+                    chapters = mergeChapters(items.flatMap { it.chapters }),
                 )
             }
-        }
-
-        val mergedLibrary = mangaMap.values.sortedBy(::mangaKey)
         return SatsuSyncSnapshot(
-            schema = SYNC_SCHEMA_VERSION,
-            updatedAt = max(local.updatedAt, remote.updatedAt),
-            categories = mergedCategories,
-            library = mergedLibrary,
+            updatedAt = maxOf(local.updatedAt, remote?.updatedAt ?: 0L),
+            categories = categories,
+            library = library,
         )
     }
 
-    private fun mergeChapters(local: List<SyncedChapter>, remote: List<SyncedChapter>): List<SyncedChapter> {
-        val byUrl = linkedMapOf<String, SyncedChapter>()
-        (local + remote).forEach { ch ->
-            if (ch.url.isBlank()) return@forEach
-            val prev = byUrl[ch.url]
-            byUrl[ch.url] = if (prev == null) {
-                ch
-            } else {
+    internal fun mergeChapters(chapters: List<SyncedChapter>): List<SyncedChapter> =
+        chapters.filter { it.url.isNotBlank() }
+            .map {
+                it.copy(url = it.url.trim(), name = it.name.trim(), stateUpdatedAt = it.stateUpdatedAt.coerceAtLeast(0))
+            }
+            .groupBy { it.url }.toSortedMap().values.map { entries ->
+                val timestamp = entries.maxOf { it.stateUpdatedAt }
+                val state = entries.filter { it.stateUpdatedAt == timestamp }
+                val name = entries.filter { it.name.isNotBlank() }
+                    .maxWithOrNull(compareBy({ maxOf(it.lastReadAt, it.stateUpdatedAt) }, { it.name }))?.name.orEmpty()
                 SyncedChapter(
-                    url = ch.url,
-                    name = if (ch.lastReadAt >= prev.lastReadAt && ch.name.isNotBlank()) {
-                        ch.name
-                    } else {
-                        prev.name.ifBlank { ch.name }
-                    },
-                    read = prev.read || ch.read,
-                    bookmark = prev.bookmark || ch.bookmark,
-                    lastPageRead = max(prev.lastPageRead, ch.lastPageRead),
-                    lastReadAt = max(prev.lastReadAt, ch.lastReadAt),
-                    readDurationMs = max(prev.readDurationMs, ch.readDurationMs),
+                    url = entries.first().url,
+                    name = name,
+                    read = state.any { it.read },
+                    bookmark = state.any { it.bookmark },
+                    lastPageRead = state.maxOf { it.lastPageRead },
+                    lastReadAt = entries.maxOf { it.lastReadAt },
+                    readDurationMs = entries.maxOf { it.readDurationMs },
+                    stateUpdatedAt = timestamp,
                 )
             }
-        }
-        return byUrl.values.sortedBy { it.url }
-    }
 }

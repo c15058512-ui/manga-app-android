@@ -13,6 +13,7 @@ private enum class Distribution {
     LOCAL,
     CI,
     GITHUB,
+    PLAY,
     FOSS,
 }
 
@@ -24,15 +25,16 @@ val Project.Config: BuildConfig get() = object : BuildConfig {
         }
         ?: Distribution.LOCAL
 
-    override val includeTelemetry: Boolean = project.flag("include-telemetry")
-        ?: (distribution == Distribution.CI || distribution == Distribution.GITHUB)
+    override val includeTelemetry: Boolean = distribution != Distribution.PLAY &&
+        (project.flag("include-telemetry") ?: (distribution == Distribution.CI || distribution == Distribution.GITHUB))
 
     override val uploadCrashlyticsMapping: Boolean = includeTelemetry && (distribution == Distribution.GITHUB)
 
-    override val enableUpdater: Boolean = project.flag("enable-updater")
-        ?: (distribution != Distribution.LOCAL)
+    override val enableUpdater: Boolean = distribution != Distribution.PLAY &&
+        (project.flag("enable-updater") ?: (distribution != Distribution.LOCAL))
 
-    override val includeDependencyInfo: Boolean = project.flag("include-dependency-info") ?: false
+    override val includeDependencyInfo: Boolean = distribution != Distribution.PLAY &&
+        (project.flag("include-dependency-info") ?: false)
 }
 
 private val distributionNames = Distribution.entries.joinToString { it.name.lowercase() }

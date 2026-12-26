@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import mihon.feature.membership.Membership
@@ -136,14 +137,16 @@ fun MoreScreen(
                     onPreferenceClick = onClickSettings,
                 )
             }
-            item {
-                TextPreferenceWidget(
-                    title = androidx.compose.ui.res.stringResource(
-                        if (membership.member == true) R.string.member else R.string.go_premium,
-                    ),
-                    icon = MaterialSymbols.RoundedFilled.VolunteerActivism,
-                    onPreferenceClick = onClickSupport,
-                )
+            if (!BuildConfig.IS_FOSS) {
+                item {
+                    TextPreferenceWidget(
+                        title = androidx.compose.ui.res.stringResource(
+                            if (membership.member == true) R.string.member else R.string.go_premium,
+                        ),
+                        icon = MaterialSymbols.RoundedFilled.VolunteerActivism,
+                        onPreferenceClick = onClickSupport,
+                    )
+                }
             }
             item {
                 TextPreferenceWidget(
